@@ -6,7 +6,10 @@ import type { SampleBank } from './loader';
 import { slicePlayTime, type LoopEvent } from './rhythm';
 
 export interface Voice {
-  /** Fades out over `fade` seconds starting at `when`, then frees its nodes. */
+  /**
+   * Fades out over `fade` seconds starting at `when`, then frees its nodes. Calling it again with
+   * an earlier time moves the stop earlier; a later time is ignored.
+   */
   stop(when: number, fade: number): void;
 }
 
@@ -109,22 +112,29 @@ export function startChordVoice(
   const synthTones = SYNTH_TONES[chord.quality];
   if (synthTones) sources.push(...startSynthPad(ctx, pc, synthTones, output, when));
 
-  let stopped = false;
+  let stopTime: number | null = null;
+  sources[0]?.addEventListener('ended', () => {
+    tail.disconnect();
+  });
   return {
     stop(at, fade) {
-      if (stopped) return;
-      stopped = true;
       const t = Math.max(at, ctx.currentTime);
+      // A later stop than one already scheduled changes nothing; an earlier one replaces it.
+      if (stopTime !== null && t >= stopTime) return;
+      stopTime = t;
       // Level of the attack envelope at t, computed rather than read: reading the parameter gives
       // its value now, which is wrong for a stop scheduled in the future.
       const level = attack > 0 ? Math.min(1, Math.max(0, (t - when) / attack)) : 1;
       output.gain.cancelScheduledValues(t);
       output.gain.setValueAtTime(level, t);
       output.gain.linearRampToValueAtTime(0, t + fade);
-      for (const s of sources) s.stop(t + fade + 0.02);
-      sources[0]?.addEventListener('ended', () => {
-        tail.disconnect();
-      });
+      for (const s of sources) {
+        try {
+          s.stop(t + fade + 0.02);
+        } catch {
+          // Browsers that allow only one stop() keep the earlier stop time.
+        }
+      }
     },
   };
 }
