@@ -1,11 +1,22 @@
 import { RHYTHMS } from '../audio/rhythm';
 import { chordName } from '../music/theory';
-import { useInstrumentState, useLoadStatus } from './context';
+import type { LoopPhase } from '../loop/Looper';
+import { useInstrumentState, useLoadStatus, useLooperState } from './context';
+
+const LOOP_LABEL: Readonly<Record<LoopPhase, string>> = {
+  empty: 'LOOP',
+  stopped: 'LOOP',
+  playing: 'LOOP',
+  armed: 'REC',
+  recording: 'REC',
+  overdubbing: 'DUB',
+};
 
 /** The little screen: current chord, memory, rhythm and loading state. */
 export function Display() {
   const state = useInstrumentState();
   const status = useLoadStatus();
+  const { phase } = useLooperState();
   const { settings } = state;
   const sounding = state.soundingChord;
   const rhythm = RHYTHMS[settings.rhythmIndex];
@@ -17,6 +28,14 @@ export function Display() {
       </div>
       <div className="display-info">
         <span data-on={settings.memory || undefined}>MEM</span>
+        <span
+          className="display-loop"
+          data-on={(phase !== 'empty' && phase !== 'stopped') || undefined}
+          data-blink={phase === 'armed' || undefined}
+          data-rec={phase === 'recording' || phase === 'overdubbing' || undefined}
+        >
+          {LOOP_LABEL[phase]}
+        </span>
         <span>
           {rhythm?.name ?? ''} {settings.tempo}
         </span>

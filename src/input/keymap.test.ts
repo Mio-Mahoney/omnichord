@@ -15,6 +15,13 @@ describe('keymap', () => {
     expect(actionForCode('Equal')).toEqual({ kind: 'strum', zone: 11 });
   });
 
+  it('maps Escape, Space and Enter to stop, rhythm and loop recording', () => {
+    expect(actionForCode('Escape')).toEqual({ kind: 'stop' });
+    expect(actionForCode('Space')).toEqual({ kind: 'toggleRhythm' });
+    expect(actionForCode('Enter')).toEqual({ kind: 'loopRec' });
+    expect(actionForCode('NumpadEnter')).toEqual({ kind: 'loopRec' });
+  });
+
   it('ignores unmapped keys', () => {
     expect(actionForCode('KeyP')).toBeUndefined();
     expect(actionForCode('Tab')).toBeUndefined();

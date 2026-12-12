@@ -3,11 +3,11 @@ import { ChordButtons } from './ChordButtons';
 import { Controls } from './Controls';
 import { Display } from './Display';
 import { Strumplate } from './Strumplate';
-import { usePwaState, useServices } from './context';
+import { stopAll, usePwaState, useServices } from './context';
 import { useKeyboard } from './useKeyboard';
 
 export function Omnichord() {
-  const { instrument } = useServices();
+  const services = useServices();
   const pwa = usePwaState();
   useKeyboard();
 
@@ -30,7 +30,7 @@ export function Omnichord() {
             type="button"
             className="stop-button"
             onClick={() => {
-              instrument.stop();
+              stopAll(services);
             }}
           >
             Stop <kbd>Esc</kbd>
@@ -40,7 +40,7 @@ export function Omnichord() {
       <footer className="footer">
         <span className="hint">
           Chords <kbd>Q</kbd>-<kbd>O</kbd> <kbd>A</kbd>-<kbd>L</kbd> <kbd>Z</kbd>-<kbd>.</kbd> · Strum{' '}
-          <kbd>1</kbd>-<kbd>=</kbd> · Rhythm <kbd>Space</kbd>
+          <kbd>1</kbd>-<kbd>=</kbd> · Rhythm <kbd>Space</kbd> · Loop <kbd>Enter</kbd>
         </span>
         {pwa.updateAvailable ? (
           <button type="button" className="link-button" onClick={reloadWithUpdate}>

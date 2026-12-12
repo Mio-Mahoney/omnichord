@@ -237,3 +237,37 @@ describe('rhythm and stop', () => {
     expect(instrument.getState().settings.volumes.harp).toBe(1);
   });
 });
+
+describe('following a loop', () => {
+  it('locks the chord buttons and plays the loop chord on the strumplate', () => {
+    const { engine, instrument } = setup();
+    instrument.setChordsFollowLoop(true);
+    instrument.followLoopChord({ root: 'G', quality: 'seventh' });
+    instrument.pressChordButton(cMaj, 'k:KeyR');
+    instrument.releaseChordButton(cMaj, 'k:KeyR');
+    vi.advanceTimersByTime(RELEASE_GRACE_MS + 10);
+    expect(engine.chords).toEqual([]); // the loop schedules its chords itself
+    expect(instrument.getState().soundingChord).toEqual({ root: 'G', quality: 'seventh' });
+    for (let zone = 0; zone < 12; zone++) instrument.pressZone(zone, `z${zone}`);
+    expect(engine.notes).toEqual(G7);
+  });
+
+  it('gives the chord back to held buttons when the loop stops', () => {
+    const { engine, instrument } = setup();
+    instrument.setChordsFollowLoop(true);
+    instrument.pressChordButton(cMaj, 'k:KeyR');
+    instrument.followLoopChord(null);
+    instrument.setChordsFollowLoop(false);
+    expect(engine.chord).toEqual({ root: 'C', quality: 'major' });
+  });
+
+  it('sync start starts the rhythm before the chord sounds', () => {
+    const engine = new FakeEngine();
+    const order: string[] = [];
+    engine.setChord = () => order.push('chord');
+    engine.setRhythmPlaying = () => order.push('rhythm');
+    const instrument = new Instrument(engine, { settings: { ...DEFAULT_SETTINGS, syncStart: true } });
+    instrument.pressChordButton(cMaj, 'k:KeyR');
+    expect(order).toEqual(['rhythm', 'chord']);
+  });
+});

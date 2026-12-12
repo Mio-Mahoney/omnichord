@@ -87,13 +87,48 @@ export function Info() {
             <b>Sync start.</b> The rhythm starts with your next chord.
           </li>
           <li>
-            <b>Stop</b> (<kbd>Esc</kbd>) silences everything.
+            <b>Stop</b> (<kbd>Esc</kbd>) silences everything, the loop included.
           </li>
         </ul>
         <p>
           Settings are remembered on this device. Some computer keyboards cannot report certain combinations
           of three or more keys held at once; that is the keyboard hardware, not the instrument.
         </p>
+      </section>
+
+      <section>
+        <h2>Loop</h2>
+        <p>
+          The Loop controls record what you play and play it back round and round, like a loop pedal, so you
+          can strum over your own chord progression.
+        </p>
+        <ul>
+          <li>
+            <b>Rec</b> (<kbd>Enter</kbd>) arms recording. Without the rhythm, recording starts with your first
+            chord or note and the loop closes exactly when you press Rec again. With the rhythm running,
+            recording starts on the next bar and the loop is rounded to whole bars; chord changes snap to
+            eighth notes.
+          </li>
+          <li>
+            While the loop plays, its chords drive the instrument: the pad, the auto bass and the strumplate
+            follow them, and the chord buttons rest until you stop the loop. A loop recorded without any chord
+            change leaves the chord buttons free.
+          </li>
+          <li>
+            <b>Dub</b> (<kbd>Enter</kbd> again) adds strumplate notes on top of the loop until you press it
+            once more. <b>Undo</b> removes the last overdub; <b>Clear</b> (press twice) removes the loop.
+          </li>
+          <li>
+            <b>Play / Stop</b> starts and stops the loop and keeps it. A loop recorded with the rhythm starts
+            the rhythm with it. <kbd>Esc</kbd> stops the loop too.
+          </li>
+          <li>
+            <b>Takes…</b> saves loops on this device, loads them again, and exports the current loop as a WAV
+            audio file (played once or several times) or as a take file to keep or move to another device.
+            Loops follow the tempo, so a saved loop can be played faster or slower.
+          </li>
+        </ul>
+        <p>The current loop is kept when you reload the page.</p>
       </section>
 
       <section>

@@ -30,7 +30,8 @@ export type KeyAction =
   | { kind: 'chord'; button: ChordButton }
   | { kind: 'strum'; zone: number }
   | { kind: 'stop' }
-  | { kind: 'toggleRhythm' };
+  | { kind: 'toggleRhythm' }
+  | { kind: 'loopRec' };
 
 const ACTIONS = new Map<string, KeyAction>();
 CHORD_ROW_CODES.forEach((codes, rowIndex) => {
@@ -43,6 +44,8 @@ CHORD_ROW_CODES.forEach((codes, rowIndex) => {
 STRUM_CODES.forEach((code, zone) => ACTIONS.set(code, { kind: 'strum', zone }));
 ACTIONS.set('Escape', { kind: 'stop' });
 ACTIONS.set('Space', { kind: 'toggleRhythm' });
+ACTIONS.set('Enter', { kind: 'loopRec' });
+ACTIONS.set('NumpadEnter', { kind: 'loopRec' });
 
 export function actionForCode(code: string): KeyAction | undefined {
   return ACTIONS.get(code);

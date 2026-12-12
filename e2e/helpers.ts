@@ -11,8 +11,11 @@ export interface AudioLog {
 interface OmnichordHandle {
   engine: {
     getStatus(): { state: string };
+    transport: { bpm: number };
     diagnostics: {
       harpNotes: number[];
+      /** Audio clock time of each strumplate note, in step with harpNotes. */
+      harpTimes: number[];
       padChords: string[];
       rhythmEvents: number;
       decoderDelay: number | null;
@@ -24,6 +27,19 @@ interface OmnichordHandle {
       heldButtons: Set<string>;
       heldZones: boolean[];
       rhythmPlaying: boolean;
+      chordsFollowLoop: boolean;
+    };
+  };
+  looper: {
+    getState(): {
+      phase: string;
+      layers: number;
+      take: {
+        length: number;
+        bar: number | null;
+        chords: { at: number; chord: { root: string; quality: string } | null }[];
+        layers: { at: number; midi: number }[][];
+      } | null;
     };
   };
 }
@@ -99,3 +115,6 @@ export async function pointer(
       clientY: box.y + box.height * fraction.y,
     });
 }
+
+export const loopState = (page: Page) => page.evaluate(() => window.__omnichord.looper.getState());
+export const loopPhase = (page: Page) => page.evaluate(() => window.__omnichord.looper.getState().phase);

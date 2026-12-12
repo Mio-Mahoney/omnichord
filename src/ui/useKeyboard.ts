@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { actionForCode, isInstrumentKeyEvent } from '../input/keymap';
-import { useServices } from './context';
+import { stopAll, useServices } from './context';
 
 const KEY_SOURCE = 'k:';
 
@@ -9,7 +9,8 @@ const KEY_SOURCE = 'k:';
  * input, so any combination can be held at once (within what the keyboard hardware reports).
  */
 export function useKeyboard(): void {
-  const { instrument, engine } = useServices();
+  const services = useServices();
+  const { instrument, engine, looper } = services;
 
   useEffect(() => {
     // Which element got focus from a mouse or touch press (as opposed to Tab).
@@ -26,7 +27,14 @@ export function useKeyboard(): void {
       target instanceof HTMLElement &&
       target.closest('button, input, select, textarea, a') !== null;
 
+    // Typing in a text field or using a dialog (the takes list) is not playing.
+    const isElsewhere = (target: EventTarget | null) =>
+      document.querySelector('dialog[open]') !== null ||
+      (target instanceof HTMLElement &&
+        target.closest('input:not([type="range"]), select, textarea') !== null);
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isElsewhere(e.target)) return;
       engine.unlock();
       if (e.key === 'Meta') {
         // macOS sends no keyup for keys released while Cmd is held, so let go of them now.
@@ -36,10 +44,9 @@ export function useKeyboard(): void {
       if (!isInstrumentKeyEvent(e)) return;
       const action = actionForCode(e.code);
       if (!action) return;
-      // Space and Escape keep their usual meaning on a control focused from the keyboard. A control
-      // that merely kept focus after a mouse click does not take them away from the instrument.
-      if ((action.kind === 'toggleRhythm' || action.kind === 'stop') && isKeyboardFocusedControl(e.target))
-        return;
+      // Space, Enter and Escape keep their usual meaning on a control focused from the keyboard. A
+      // control that merely kept focus after a mouse click does not take them away from the instrument.
+      if (action.kind !== 'chord' && action.kind !== 'strum' && isKeyboardFocusedControl(e.target)) return;
       e.preventDefault();
       if (e.repeat) return; // auto-repeat must not retrigger notes
       const source = KEY_SOURCE + e.code;
@@ -51,7 +58,10 @@ export function useKeyboard(): void {
           instrument.pressZone(action.zone, source);
           break;
         case 'stop':
-          instrument.stop();
+          stopAll(services);
+          break;
+        case 'loopRec':
+          looper.rec();
           break;
         case 'toggleRhythm':
           instrument.toggleRhythm();
@@ -87,5 +97,5 @@ export function useKeyboard(): void {
       document.removeEventListener('visibilitychange', onVisibility);
       instrument.releaseAll();
     };
-  }, [instrument, engine]);
+  }, [services, instrument, engine, looper]);
 }
