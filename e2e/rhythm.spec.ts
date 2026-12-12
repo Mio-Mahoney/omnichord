@@ -43,6 +43,20 @@ test('with auto bass the held chord plays in the rhythm instead of as a pad', as
   await expect.poll(() => page.evaluate(() => window.__audioLog.activeLoops)).toBe(1); // pad is back
 });
 
+test('turning Auto bass off while the rhythm runs stops the chord stabs', async ({ page }) => {
+  await openInstrument(page);
+  await page.keyboard.press('KeyT');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: 'Auto bass' }).click();
+  await page.waitForTimeout(300);
+  const loopStarts = () => page.evaluate(() => window.__audioLog.starts.filter((s) => s.loop).length);
+  const before = await loopStarts();
+  await page.waitForTimeout(2600);
+  // Only the pad comes back; no more stabs.
+  expect((await loopStarts()) - before).toBeLessThanOrEqual(1);
+});
+
 test('settings are remembered across reloads', async ({ page }) => {
   await openInstrument(page);
   await page.getByRole('radio', { name: 'Waltz' }).click();

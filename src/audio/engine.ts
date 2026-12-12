@@ -1,93 +1,77 @@
-// The Web Audio implementation of the instrument's sound engine.
-//
-// Signal flow:  voices -> part bus (chord | harp | rhythm) -> master -> limiter -> speakers
+// The live sound engine: an AudioContext playing the SoundGraph, the shared transport, and the
+// rhythm section on it.
 //
 // The engine keeps the "desired" musical state (chord, rhythm on/off, pattern, tempo ...) even before
 // the samples are loaded, and applies it as soon as they are, so input during loading is not lost.
 
-import { ROOT_PITCH_CLASS, chordEquals, chordName, type Chord } from '../music/theory';
+import type { Chord } from '../music/theory';
 import type { Part, SoundEngine } from '../instrument/Instrument';
+import { SoundGraph, type Diagnostics } from './graph';
 import { loadSamples, type SampleBank } from './loader';
-import { RHYTHMS, bassNote, loopEvents, type LoopEvent } from './rhythm';
-import { RhythmScheduler } from './scheduler';
-import { playBass, playSlice, startChordVoice, type Voice } from './voices';
-import manifest from './sampleManifest.json';
+import { RhythmTrack, rhythmPattern, type Pattern } from './rhythmTrack';
+import { taskClock } from './taskClock';
+import { Transport } from './transport';
 
 export type LoadStatus =
   | { readonly state: 'loading'; readonly loaded: number; readonly total: number }
   | { readonly state: 'ready' }
   | { readonly state: 'error'; readonly message: string };
 
-interface HarpVoice {
-  readonly midi: number;
-  readonly source: AudioBufferSourceNode;
-  readonly gain: GainNode;
-  readonly end: number;
-}
+export type { Diagnostics };
 
-const PAD_ATTACK = 0.012;
-const PAD_RELEASE = 0.06;
-const HARP_CHOKE = 0.015;
-const MAX_HARP_VOICES = 36;
-const STAB_OFFSET = 1.3; // seconds into a chord loop: past any onset, in the steady part
-
-export interface Diagnostics {
-  harpNotes: number[];
-  padChords: string[];
-  rhythmEvents: number;
-  decoderDelay: number | null;
-}
+const FOREGROUND_LOOKAHEAD = 0.08;
+// Background tabs run timers about once a second: schedule further ahead there.
+const BACKGROUND_LOOKAHEAD = 1.5;
 
 export class WebAudioEngine implements SoundEngine {
   readonly ctx: AudioContext;
-  readonly diagnostics: Diagnostics = { harpNotes: [], padChords: [], rhythmEvents: 0, decoderDelay: null };
-  private readonly buses: Record<Part, GainNode>;
+  readonly graph: SoundGraph;
+  readonly transport: Transport;
+  private readonly clock: () => number;
   private bank: SampleBank | null = null;
   private status: LoadStatus = { state: 'loading', loaded: 0, total: 1 };
   private readonly statusListeners = new Set<(status: LoadStatus) => void>();
 
-  private chord: Chord | null = null;
-  private pad: { chord: Chord; voice: Voice } | null = null;
-  private accompaniment = true;
+  private readonly rhythm: RhythmTrack;
+  private readonly patternCache = new Map<string, Pattern>();
   private rhythmPlaying = false;
+  private accompaniment = true;
   private patternIndex = 0;
-  private tempo = 101;
-  private sustain = 0.7;
-  private harpVoices: HarpVoice[] = [];
-  private readonly scheduler: RhythmScheduler;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private readonly patternCache = new Map<string, { events: LoopEvent[]; quarters: number }>();
+  private readonly volumes: Record<Part, number> = { chord: 0.8, harp: 0.85, rhythm: 0.7 };
+  private readonly rhythmStartListeners = new Set<(start: number, bar: number) => void>();
 
   constructor() {
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
-    const limiter = new DynamicsCompressorNode(this.ctx, {
-      threshold: -3,
-      knee: 3,
-      ratio: 12,
-      attack: 0.002,
-      release: 0.15,
+    const ctx = this.ctx;
+    this.clock = taskClock(() => ctx.currentTime);
+    this.graph = new SoundGraph(this.ctx);
+    this.transport = new Transport({
+      now: () => this.now(),
+      interval: {
+        set: (fn, ms) => setInterval(fn, ms),
+        clear: (handle) => {
+          clearInterval(handle as ReturnType<typeof setInterval>);
+        },
+      },
     });
-    limiter.connect(this.ctx.destination);
-    const master = new GainNode(this.ctx, { gain: 0.9 });
-    master.connect(limiter);
-    this.buses = {
-      chord: new GainNode(this.ctx),
-      harp: new GainNode(this.ctx),
-      rhythm: new GainNode(this.ctx),
-    };
-    for (const bus of Object.values(this.buses)) bus.connect(master);
-
-    this.scheduler = new RhythmScheduler({
-      now: () => this.ctx.currentTime,
+    this.rhythm = new RhythmTrack({
       pattern: (index) => this.pattern(index),
       play: (event, when, bpm, index) => {
-        this.playRhythmEvent(event, when, bpm, index);
+        this.graph.playRhythmEvent(event, when, bpm, index);
       },
     });
     document.addEventListener('visibilitychange', () => {
-      // Background tabs run timers about once a second: schedule further ahead there.
-      this.scheduler.lookahead = document.hidden ? 1.5 : 0.08;
+      this.transport.lookahead = document.hidden ? BACKGROUND_LOOKAHEAD : FOREGROUND_LOOKAHEAD;
     });
+  }
+
+  get diagnostics(): Diagnostics {
+    return this.graph.diagnostics;
+  }
+
+  /** The loaded samples, or null while loading. */
+  get samples(): SampleBank | null {
+    return this.bank;
   }
 
   // ---- Loading and unlocking --------------------------------------------------------------------
@@ -97,10 +81,10 @@ export class WebAudioEngine implements SoundEngine {
       this.bank = await loadSamples(this.ctx, baseUrl, (loaded, total) => {
         this.setStatus({ state: 'loading', loaded, total });
       });
-      this.diagnostics.decoderDelay = this.bank.decoderDelay;
+      this.graph.diagnostics.decoderDelay = this.bank.decoderDelay;
+      this.graph.setBank(this.bank);
+      if (this.rhythmPlaying) this.startRhythm();
       this.setStatus({ state: 'ready' });
-      this.updatePad();
-      if (this.rhythmPlaying) this.startScheduler();
     } catch (error) {
       this.setStatus({ state: 'error', message: error instanceof Error ? error.message : String(error) });
     }
@@ -118,171 +102,111 @@ export class WebAudioEngine implements SoundEngine {
     return () => this.statusListeners.delete(listener);
   };
 
-  // ---- SoundEngine ------------------------------------------------------------------------------
+  /** The audio clock, read once per task (see taskClock). */
+  now(): number {
+    return this.clock();
+  }
+
+  // ---- SoundEngine (live input: everything happens now) ------------------------------------------
 
   setChord(chord: Chord | null): void {
-    this.chord = chord;
-    this.updatePad();
+    this.graph.setChord(chord, this.now());
   }
 
   playHarpNote(midi: number): void {
-    const buffer = this.bank?.harp.get(midi);
-    if (!buffer) return;
-    const t = this.ctx.currentTime;
-    // A string plucked again cuts its previous sound, like on the instrument.
-    for (const v of this.harpVoices) if (v.midi === midi) this.fadeHarpVoice(v, t, HARP_CHOKE);
-    this.harpVoices = this.harpVoices.filter((v) => v.midi !== midi && v.end > t);
-    while (this.harpVoices.length >= MAX_HARP_VOICES) {
-      const oldest = this.harpVoices.shift();
-      if (oldest) this.fadeHarpVoice(oldest, t, HARP_CHOKE);
-    }
-
-    const gain = new GainNode(this.ctx, { gain: 1 });
-    const source = new AudioBufferSourceNode(this.ctx, { buffer });
-    source.connect(gain).connect(this.buses.harp);
-    let end = t + buffer.duration;
-    if (this.sustain < 0.98) {
-      // Sustain sets how fast the note dies away: 60 ms at 0, about 1.4 s near the top.
-      const tau = 0.06 * 25 ** this.sustain;
-      gain.gain.setTargetAtTime(0, t + 0.02, tau);
-      end = Math.min(end, t + 0.02 + tau * 7);
-    }
-    source.start(t);
-    source.stop(end);
-    this.harpVoices.push({ midi, source, gain, end });
-    this.diagnostics.harpNotes.push(midi);
-    if (this.diagnostics.harpNotes.length > 256) this.diagnostics.harpNotes.shift();
+    this.graph.playHarpNote(midi, this.now());
   }
 
   silenceHarp(): void {
-    const t = this.ctx.currentTime;
-    for (const v of this.harpVoices) this.fadeHarpVoice(v, t, 0.03);
-    this.harpVoices = [];
+    this.graph.silenceHarp(this.now());
   }
 
   setVolume(part: Part, value: number): void {
-    // Square law feels even across the control's range; 0.8 is about unity.
-    const gain = 1.5 * value * value;
-    this.buses[part].gain.setTargetAtTime(gain, this.ctx.currentTime, 0.015);
+    this.volumes[part] = value;
+    this.graph.setVolume(part, value, this.now());
   }
 
   setSustain(value: number): void {
-    this.sustain = value;
+    this.graph.sustain = value;
   }
 
   setRhythmPlaying(playing: boolean): void {
     if (this.rhythmPlaying === playing) return;
     this.rhythmPlaying = playing;
-    if (playing) this.startScheduler();
-    else this.stopScheduler();
-    this.updatePad();
+    if (playing) this.startRhythm();
+    else this.stopRhythm();
   }
 
   setRhythmPattern(index: number): void {
     this.patternIndex = index;
-    this.scheduler.setPattern(index);
+    if (this.transport.has(this.rhythm)) this.rhythm.change(index, this.transport.horizon);
   }
 
   setTempo(bpm: number): void {
-    this.tempo = bpm;
-    this.scheduler.setTempo(bpm);
+    this.transport.setTempo(bpm);
   }
 
   setAccompaniment(on: boolean): void {
+    if (this.accompaniment === on) return;
     this.accompaniment = on;
-    this.patternCache.clear();
-    if (this.scheduler.isPlaying) {
-      // Pick up the new event list from the next quarter note.
-      this.scheduler.setPattern(this.patternIndex);
-    }
-    this.updatePad();
+    if (!this.transport.has(this.rhythm)) return;
+    // The pattern's events change from the next quarter note, and the pad with them.
+    const at = this.rhythm.change(this.patternIndex, this.transport.horizon);
+    this.graph.setPadMuted(on, Math.max(this.now(), this.transport.timeAt(at)));
+  }
+
+  // ---- Scheduling ahead (the looper) ---------------------------------------------------------------
+
+  scheduleHarpNote(midi: number, when: number): void {
+    this.graph.playHarpNote(midi, when);
+  }
+
+  scheduleChord(chord: Chord | null, when: number): void {
+    this.graph.setChord(chord, when);
+  }
+
+  onRhythmStart(listener: (start: number, bar: number) => void): () => void {
+    this.rhythmStartListeners.add(listener);
+    return () => this.rhythmStartListeners.delete(listener);
+  }
+
+  /** Cancels strumplate notes scheduled after `when`. */
+  cancelHarpAfter(when: number): void {
+    this.graph.cancelHarpAfter(when);
+  }
+
+  /** Current settings, for rendering a take with the same sound. */
+  mixSettings(): { volumes: Readonly<Record<Part, number>>; sustain: number } {
+    return { volumes: { ...this.volumes }, sustain: this.graph.sustain };
   }
 
   // ---- Internals --------------------------------------------------------------------------------
 
-  /** The held chord sounds as a sustained pad, unless the rhythm is playing it as accompaniment. */
-  private updatePad(): void {
-    const target = this.rhythmPlaying && this.accompaniment ? null : this.chord;
-    if (chordEquals(this.pad?.chord ?? null, target)) return;
-    const t = this.ctx.currentTime;
-    this.pad?.voice.stop(t, PAD_RELEASE);
-    this.pad = null;
-    if (!target || !this.bank) return;
-    const voice = startChordVoice(this.ctx, this.bank, target, this.buses.chord, {
-      when: t,
-      attack: PAD_ATTACK,
-    });
-    this.pad = { chord: target, voice };
-    this.diagnostics.padChords.push(chordName(target));
-    if (this.diagnostics.padChords.length > 256) this.diagnostics.padChords.shift();
+  private startRhythm(): void {
+    if (!this.bank || this.transport.has(this.rhythm)) return;
+    // On a bar line of a playing loop, or right away.
+    const start = this.transport.startPosition();
+    this.rhythm.start(this.patternIndex, start);
+    this.transport.add(this.rhythm);
+    const bar = this.rhythm.grid()?.bar ?? 4;
+    for (const listener of this.rhythmStartListeners) listener(start, bar);
+    if (this.accompaniment) this.graph.setPadMuted(true, this.transport.timeAt(start));
   }
 
-  private fadeHarpVoice(v: HarpVoice, t: number, fade: number): void {
-    v.gain.gain.cancelScheduledValues(t);
-    v.gain.gain.setValueAtTime(v.gain.gain.value, t);
-    v.gain.gain.linearRampToValueAtTime(0, t + fade);
-    try {
-      v.source.stop(t + fade + 0.005);
-    } catch {
-      // Already stopped.
-    }
+  private stopRhythm(): void {
+    this.rhythm.stop();
+    this.transport.remove(this.rhythm);
+    this.graph.setPadMuted(false, this.now());
   }
 
-  private startScheduler(): void {
-    if (!this.bank || this.scheduler.isPlaying) return;
-    this.scheduler.start(this.patternIndex, this.tempo);
-    this.timer = setInterval(() => {
-      this.scheduler.tick();
-    }, 20);
-  }
-
-  private stopScheduler(): void {
-    this.scheduler.stop();
-    if (this.timer !== null) clearInterval(this.timer);
-    this.timer = null;
-  }
-
-  private pattern(index: number) {
+  private pattern(index: number): Pattern {
     const key = `${index}:${this.accompaniment}`;
     let p = this.patternCache.get(key);
-    const rhythm = RHYTHMS[index];
-    if (!p && rhythm) {
-      p = { events: loopEvents(rhythm, manifest.sampleRate, this.accompaniment), quarters: rhythm.quarters };
+    if (!p) {
+      p = rhythmPattern(index, this.accompaniment);
       this.patternCache.set(key, p);
     }
-    return p ?? { events: [], quarters: 4 };
-  }
-
-  private playRhythmEvent(event: LoopEvent, when: number, bpm: number, patternIndex: number): void {
-    const bank = this.bank;
-    if (!bank) return;
-    this.diagnostics.rhythmEvents++;
-    const quarter = 60 / bpm;
-    switch (event.kind) {
-      case 'slice': {
-        const buffer = bank.rhythms[patternIndex];
-        if (!buffer) return;
-        playSlice(this.ctx, buffer, this.buses.rhythm, event, when, bpm);
-        return;
-      }
-      case 'bass': {
-        if (!this.chord) return;
-        const midi = bassNote(ROOT_PITCH_CLASS[this.chord.root], event.degree);
-        playBass(this.ctx, this.buses.chord, midi, when, event.length * quarter);
-        return;
-      }
-      case 'chord': {
-        if (!this.chord) return;
-        const voice = startChordVoice(this.ctx, bank, this.chord, this.buses.chord, {
-          when,
-          offset: STAB_OFFSET,
-          attack: 0.006,
-          highpass: 180,
-        });
-        voice.stop(when + event.length * quarter, 0.05);
-        return;
-      }
-    }
+    return p;
   }
 
   private setStatus(status: LoadStatus): void {

@@ -91,6 +91,20 @@ export const ACCOMPANIMENT: Readonly<Record<string, readonly AccompanimentEvent[
   swing: [bass(0, 'root', 0.9), chord(1, 0.45), bass(1.5, 'fifth', 0.9), chord(2.5, 0.45)],
 };
 
+/** Bar length of each pattern in quarter notes (a loop can hold more than one bar). */
+const BAR_QUARTERS: Readonly<Record<string, number>> = {
+  rock: 4,
+  waltz: 3,
+  slowrock: 6,
+  latin: 4,
+  foxtrot: 4,
+  swing: 3,
+};
+
+export function barQuarters(rhythm: RhythmInfo): number {
+  return BAR_QUARTERS[rhythm.id] ?? rhythm.quarters;
+}
+
 /** All events of one loop of a pattern, sorted by position. */
 export function loopEvents(rhythm: RhythmInfo, sampleRate: number, withAccompaniment: boolean): LoopEvent[] {
   const duration = rhythm.frames / sampleRate;
