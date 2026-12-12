@@ -19,7 +19,8 @@ function set(patch: Partial<PwaState>): void {
 }
 
 export function registerServiceWorker(): void {
-  if (!('serviceWorker' in navigator)) return;
+  // Only on http(s): file:// and the desktop app's app:// scheme serve local files already.
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
   applyUpdate = registerSW({
     immediate: true,
     onOfflineReady: () => {

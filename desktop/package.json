@@ -1,0 +1,22 @@
+{
+  "name": "online-omnichord-desktop",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Standalone desktop app for the Online Omnichord",
+  "author": "Online Omnichord contributors",
+  "type": "module",
+  "main": "main.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "web": "npm --prefix .. run build",
+    "start": "npm run web && electron .",
+    "pack": "npm run web && electron-builder --dir --config electron-builder.config.mjs",
+    "dist": "npm run web && electron-builder --config electron-builder.config.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.1"
+  }
+}

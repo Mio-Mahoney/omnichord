@@ -29,7 +29,7 @@ by dragging across it (several fingers at once on touch screens). The info page 
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+ and npm.
+- Node.js 20.19+ or 22.12+ and npm (22.12+ for the desktop app).
 - Only for regenerating samples: ffmpeg with libmp3lame.
 
 ## Run, build and serve
@@ -65,11 +65,67 @@ python3 -m http.server --directory dist 8080
 
 Offline support uses a service worker, which browsers only enable on `https://` or on `localhost` /
 `127.0.0.1`. Open the app once while online; when the footer shows "Works offline", every file and
-sound is cached and it keeps working without a connection. To install it as an app, use the
-browser's install / "Add to Dock" / "Add to Home Screen" option.
+sound is cached and it keeps working without a connection.
 
 To use the build inside another wrapper (such as a local macOS app that serves a folder over a
 local HTTP server), copy the contents of `dist/` into the folder it serves.
+
+## Standalone app
+
+There are two ways to get a standalone app with its own window and Dock or taskbar icon.
+
+### Install from the browser (no build tools)
+
+Serve the build (`npm run serve`, or any server on `localhost`), open it, then:
+
+- Chrome or Edge (macOS, Windows, Linux): the install icon in the address bar, or the menu's
+  "Cast, save, and share" > "Install page as app".
+- Safari 17+ on macOS: File > Add to Dock.
+- iPhone and iPad: Share > Add to Home Screen.
+
+The installed app runs from its offline cache, so the server is no longer needed afterwards. When it
+is opened while the server is running a newer build, the footer offers to reload into it.
+
+### Desktop app (Electron)
+
+`desktop/` wraps the same web build in an Electron app: a native `.app` (macOS), installer (Windows)
+or AppImage (Linux) that needs no server and no browser. It runs the same engine as Chrome, the one
+the test suite covers. The tradeoff is size: about 270 MB installed, since it bundles Chromium.
+
+Requires Node.js 22.12+ and `npm install` in the repository root (the desktop build runs the web
+build first). Build it on the platform you want it for:
+
+```bash
+cd desktop
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run dist
+```
+
+`npm run dist` builds the web app and writes the installer to `desktop/release/`: a `.dmg` on macOS,
+an `.exe` installer on Windows, an AppImage on Linux. On macOS, open the `.dmg` and drag Online
+Omnichord to Applications. Other commands in `desktop/`:
+
+```bash
+npm start          # build the web app and run it in Electron without packaging
+npm run pack       # unpacked app only, faster (desktop/release/mac*/Online Omnichord.app on macOS)
+```
+
+The macOS build is ad-hoc signed, which is enough to run it on the Mac that built it. Copying it to
+another Mac makes Gatekeeper block it until you allow it with Open Anyway in System Settings >
+Privacy & Security. Distributing it properly needs an Apple Developer ID certificate and
+notarization. The build targets the Mac's own processor; add `-- --universal` to `npm run dist` for
+one app that runs on both Apple silicon and Intel Macs (twice the size).
+
+How it works: `desktop/main.js` serves `dist/` from inside the app over a private `app://` scheme,
+so no port is opened and no service worker is needed. Links to other sites open in the default
+browser, and the app makes no network requests. `desktop/electron-builder.config.mjs` holds the
+packaging settings; the app version comes from the root `package.json`.
 
 ## Checks
 
@@ -88,6 +144,14 @@ npm run test:e2e        # Chromium
 npm run test:e2e:all    # Chromium, Firefox and WebKit (Safari's engine); run `npx playwright install` first
 ```
 
+The desktop app has its own tests. They launch Electron on `dist/` (run `npm run build` and
+`npm install` in `desktop/` first); on Linux without a display, prefix the command with `xvfb-run -a`.
+Set `DESKTOP_APP` to the executable of a packaged build to test that build instead.
+
+```bash
+npm run test:desktop
+```
+
 ## Samples
 
 The original recordings (Ogg Vorbis) are kept as masters in `samples/masters/`. The files the app
@@ -101,7 +165,8 @@ npm run samples
 The script converts to MP3 (decoded by Chrome, Firefox and Safari alike), mono (the masters are
 mono content), keeps one recording per strumplate note, checks the pitch of every harp recording
 against the expected chord tones, and finds the drum onsets used for tempo changes. App icons are
-rendered from `public/icons/icon.svg` with `npm run icons`.
+rendered from `public/icons/icon.svg` with `npm run icons`, including the desktop app icon
+(`desktop/build/icon.png`).
 
 ## Project layout
 
@@ -119,5 +184,6 @@ src/
   audio/dsp.ts             decoder delay measurement, seamless loops
   ui/                      React components
 e2e/                       Playwright tests
+desktop/                   Electron desktop app (main.js, packaging config, its own tests)
 scripts/                   sample and icon generation
 ```
