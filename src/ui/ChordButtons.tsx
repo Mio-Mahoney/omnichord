@@ -1,0 +1,79 @@
+import type { CSSProperties, PointerEvent } from 'react';
+import { chordKeyLabel } from '../input/keymap';
+import {
+  ROOTS,
+  ROWS,
+  ROW_LABEL,
+  buttonId,
+  displayRoot,
+  rowsForQuality,
+  type ChordButton,
+} from '../music/theory';
+import { useInstrumentState, useServices } from './context';
+import { capturePointer } from './pointer';
+
+/** The 27 chord buttons: columns of roots, rows of major / minor / 7th, staggered like the instrument. */
+export function ChordButtons() {
+  const { instrument, engine } = useServices();
+  const state = useInstrumentState();
+  const sounding = state.soundingChord;
+  const litRows = sounding ? rowsForQuality(sounding.quality) : [];
+
+  const onPointerDown = (e: PointerEvent<HTMLButtonElement>, button: ChordButton) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    engine.unlock();
+    // Capture keeps the release on this button even if the finger slides off it.
+    capturePointer(e.currentTarget, e.pointerId);
+    instrument.pressChordButton(button, `p:${e.pointerId}`);
+  };
+  const onPointerEnd = (e: PointerEvent<HTMLButtonElement>) => {
+    instrument.releaseSource(`p:${e.pointerId}`);
+  };
+
+  return (
+    <div className="chord-buttons" role="group" aria-label="Chord buttons">
+      <div className="chord-roots" aria-hidden="true">
+        {ROOTS.map((root) => (
+          <span key={root}>{displayRoot(root)}</span>
+        ))}
+      </div>
+      {ROWS.map((row, rowIndex) => (
+        <div key={row} className="chord-row" style={{ '--row': rowIndex } as CSSProperties}>
+          <span className="chord-row-label" aria-hidden="true">
+            {ROW_LABEL[row]}
+          </span>
+          {ROOTS.map((root) => {
+            const button = { root, row };
+            const held = state.heldButtons.has(buttonId(button));
+            const lit = sounding?.root === root && litRows.includes(row);
+            const key = chordKeyLabel(button);
+            return (
+              <button
+                key={root}
+                type="button"
+                tabIndex={-1}
+                className="chord-button"
+                data-held={held || undefined}
+                data-lit={lit || undefined}
+                aria-pressed={held}
+                aria-label={`${displayRoot(root)} ${ROW_LABEL[row]} (key ${key})`}
+                onPointerDown={(e) => {
+                  onPointerDown(e, button);
+                }}
+                onPointerUp={onPointerEnd}
+                onPointerCancel={onPointerEnd}
+                onLostPointerCapture={onPointerEnd}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                }}
+              >
+                <span className="chord-button-key">{key}</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}

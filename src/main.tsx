@@ -1,0 +1,42 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { WebAudioEngine } from './audio/engine';
+import { Instrument } from './instrument/Instrument';
+import { loadSettings, saveSettings } from './instrument/settings';
+import { registerServiceWorker } from './pwa';
+import { App } from './ui/App';
+import { ServicesContext } from './ui/context';
+import './styles.css';
+
+const engine = new WebAudioEngine();
+const instrument = new Instrument(engine, { settings: loadSettings(), onSettingsChange: saveSettings });
+void engine.load(new URL('samples/', document.baseURI).href);
+
+// Audio stays locked until the first gesture anywhere on the page.
+for (const type of ['pointerdown', 'keydown'] as const) {
+  window.addEventListener(
+    type,
+    () => {
+      engine.unlock();
+    },
+    { capture: true },
+  );
+}
+
+// A random pastel backdrop on every visit, as in the original.
+document.documentElement.style.setProperty('--backdrop-hue', String(Math.floor(Math.random() * 360)));
+
+// Read-only handle for diagnostics and end-to-end tests.
+Object.defineProperty(window, '__omnichord', { value: { engine, instrument } });
+
+registerServiceWorker();
+
+const root = document.getElementById('root');
+if (!root) throw new Error('#root is missing');
+createRoot(root).render(
+  <StrictMode>
+    <ServicesContext.Provider value={{ engine, instrument }}>
+      <App />
+    </ServicesContext.Provider>
+  </StrictMode>,
+);

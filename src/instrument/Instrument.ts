@@ -1,0 +1,391 @@
+// The instrument's state machine. It knows which inputs are held (every keyboard key, mouse button
+// and touch is tracked separately, so any number of keys can be held together), turns held chord
+// buttons into a chord, and tells the sound engine what to play. It holds no audio itself, so it is
+// unit tested with a fake engine.
+
+import {
+  DEFAULT_CHORD,
+  STRUM_ZONES,
+  buttonId,
+  chordEquals,
+  resolveChord,
+  strumNotes,
+  type Chord,
+  type ChordButton,
+} from '../music/theory';
+
+export type Part = 'chord' | 'harp' | 'rhythm';
+
+export interface Settings {
+  /** 0..1 per part. */
+  readonly volumes: Readonly<Record<Part, number>>;
+  /** Strumplate note length, 0 (short) .. 1 (full natural decay). */
+  readonly sustain: number;
+  /** On: a chord keeps sounding after its buttons are released. */
+  readonly memory: boolean;
+  readonly rhythmIndex: number;
+  /** Quarter notes per minute. */
+  readonly tempo: number;
+  /** Bass and chord play in the rhythm pattern while the rhythm runs. */
+  readonly accompaniment: boolean;
+  /** The rhythm starts with the next chord button press. */
+  readonly syncStart: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  volumes: { chord: 0.8, harp: 0.85, rhythm: 0.7 },
+  sustain: 0.7,
+  memory: true,
+  rhythmIndex: 0,
+  tempo: 101,
+  accompaniment: true,
+  syncStart: false,
+};
+
+export const TEMPO_RANGE = { min: 50, max: 200 } as const;
+
+/** What the instrument needs from the audio side. */
+export interface SoundEngine {
+  /** The chord that should sound now (as a held pad, or as accompaniment while the rhythm runs). */
+  setChord(chord: Chord | null): void;
+  playHarpNote(midi: number): void;
+  silenceHarp(): void;
+  setVolume(part: Part, value: number): void;
+  setSustain(value: number): void;
+  setRhythmPlaying(playing: boolean): void;
+  setRhythmPattern(index: number): void;
+  setTempo(bpm: number): void;
+  setAccompaniment(on: boolean): void;
+}
+
+export interface InstrumentState {
+  /** buttonId of every held chord button. */
+  readonly heldButtons: ReadonlySet<string>;
+  /** Chord currently sounding (null when silent). */
+  readonly soundingChord: Chord | null;
+  /** Chord the strumplate plays: the selected chord, or the last one (C major before any press). */
+  readonly harpChord: Chord;
+  /** For each strumplate zone, whether any input holds it. */
+  readonly heldZones: readonly boolean[];
+  /** For each zone, how many times it was plucked (lets the UI restart a pluck animation). */
+  readonly plucks: readonly number[];
+  readonly rhythmPlaying: boolean;
+  readonly settings: Settings;
+}
+
+/**
+ * Chord changes caused by releasing buttons wait this long, so letting go of a combination
+ * (say major + 7th for a major 7th) a few milliseconds apart does not flash or latch the
+ * intermediate chord.
+ */
+export const RELEASE_GRACE_MS = 70;
+
+export interface Timers {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+const browserTimers: Timers = {
+  setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+  clearTimeout: (handle) => {
+    globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>);
+  },
+};
+
+interface HeldButton {
+  readonly button: ChordButton;
+  readonly sources: Set<string>;
+  readonly order: number;
+}
+
+export class Instrument {
+  private readonly engine: SoundEngine;
+  private readonly timers: Timers;
+  private readonly onSettingsChange: (settings: Settings) => void;
+  private readonly listeners = new Set<() => void>();
+
+  private readonly buttons = new Map<string, HeldButton>();
+  private readonly zoneHolders: Set<string>[] = Array.from({ length: STRUM_ZONES }, () => new Set());
+  private readonly pointerZones = new Map<string, number>();
+  private plucks: number[] = new Array<number>(STRUM_ZONES).fill(0);
+  private pressCounter = 0;
+  private pendingRelease: unknown = null;
+
+  private soundingChord: Chord | null = null;
+  private harpChord: Chord = DEFAULT_CHORD;
+  private harpNotes: number[] = strumNotes(DEFAULT_CHORD);
+  private rhythmPlaying = false;
+  private settings: Settings;
+  private snapshot: InstrumentState;
+
+  constructor(
+    engine: SoundEngine,
+    options: { settings?: Settings; timers?: Timers; onSettingsChange?: (s: Settings) => void } = {},
+  ) {
+    this.engine = engine;
+    this.timers = options.timers ?? browserTimers;
+    this.onSettingsChange = options.onSettingsChange ?? (() => undefined);
+    this.settings = options.settings ?? DEFAULT_SETTINGS;
+    this.snapshot = this.buildSnapshot();
+    this.applyAllSettings();
+  }
+
+  // ---- Store interface (for React's useSyncExternalStore) ------------------------------------
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getState = (): InstrumentState => this.snapshot;
+
+  // ---- Chord buttons -----------------------------------------------------------------------------
+
+  pressChordButton(button: ChordButton, source: string): void {
+    const id = buttonId(button);
+    const held = this.buttons.get(id);
+    if (held) {
+      // Already down through another input (say a key and a finger): nothing changes musically.
+      held.sources.add(source);
+      return;
+    }
+    this.buttons.set(id, { button, sources: new Set([source]), order: ++this.pressCounter });
+    this.cancelPendingRelease();
+    this.updateChord();
+    if (this.settings.syncStart && !this.rhythmPlaying && this.soundingChord) this.setRhythmPlaying(true);
+    this.emit();
+  }
+
+  releaseChordButton(button: ChordButton, source: string): void {
+    const id = buttonId(button);
+    const held = this.buttons.get(id);
+    if (!held?.sources.delete(source)) return;
+    if (held.sources.size > 0) return;
+    this.buttons.delete(id);
+    this.scheduleReleaseUpdate();
+    this.emit();
+  }
+
+  // ---- Strumplate ------------------------------------------------------------------------------
+
+  /** Plucks a zone and holds it until released. A source that already holds the zone is ignored. */
+  pressZone(zone: number, source: string): void {
+    const holders = this.zoneHolders[zone];
+    if (!holders || holders.has(source)) return;
+    holders.add(source);
+    this.pluck(zone);
+    this.emit();
+  }
+
+  releaseZone(zone: number, source: string): void {
+    if (this.zoneHolders[zone]?.delete(source)) this.emit();
+  }
+
+  /**
+   * Moves a dragging pointer (mouse or finger) to a zone, or off the strumplate (null). Every zone
+   * between the previous and the new position is plucked in order, so a fast strum never skips
+   * strings even when pointer events arrive far apart.
+   */
+  movePointer(source: string, zone: number | null): void {
+    const previous = this.pointerZones.get(source);
+    if (previous === zone) return;
+    if (previous !== undefined) this.zoneHolders[previous]?.delete(source);
+    if (zone === null) {
+      this.pointerZones.delete(source);
+      this.emit();
+      return;
+    }
+    if (previous !== undefined) {
+      const step = zone > previous ? 1 : -1;
+      for (let z = previous + step; z !== zone; z += step) this.pluck(z);
+    }
+    this.pointerZones.set(source, zone);
+    this.zoneHolders[zone]?.add(source);
+    this.pluck(zone);
+    this.emit();
+  }
+
+  // ---- Inputs going away ------------------------------------------------------------------------
+
+  /** Releases everything a single input holds (a lifted finger, a cancelled pointer). */
+  releaseSource(source: string): void {
+    for (const held of [...this.buttons.values()]) {
+      if (held.sources.has(source)) this.releaseChordButton(held.button, source);
+    }
+    for (const holders of this.zoneHolders) holders.delete(source);
+    this.pointerZones.delete(source);
+    this.emit();
+  }
+
+  /** Releases every input whose source id starts with `prefix` (e.g. all keyboard keys, "k:"). */
+  releaseSourcesWithPrefix(prefix: string): void {
+    const sources = new Set<string>();
+    for (const held of this.buttons.values())
+      for (const s of held.sources) if (s.startsWith(prefix)) sources.add(s);
+    for (const holders of this.zoneHolders) for (const s of holders) if (s.startsWith(prefix)) sources.add(s);
+    for (const s of sources) this.releaseSource(s);
+  }
+
+  /** Releases every held input at once, e.g. when the window loses focus and key-ups would be lost. */
+  releaseAll(): void {
+    if (this.buttons.size === 0 && this.zoneHolders.every((h) => h.size === 0)) return;
+    this.buttons.clear();
+    for (const holders of this.zoneHolders) holders.clear();
+    this.pointerZones.clear();
+    this.cancelPendingRelease();
+    this.updateChord();
+    this.emit();
+  }
+
+  /** The Stop button: silences chord, strumplate and rhythm. The harp keeps its chord. */
+  stop(): void {
+    this.cancelPendingRelease();
+    this.setSoundingChord(null);
+    this.engine.silenceHarp();
+    this.setRhythmPlaying(false);
+    this.emit();
+  }
+
+  // ---- Controls ---------------------------------------------------------------------------------
+
+  setVolume(part: Part, value: number): void {
+    const v = clamp(value, 0, 1);
+    this.updateSettings({ volumes: { ...this.settings.volumes, [part]: v } });
+    this.engine.setVolume(part, v);
+  }
+
+  setSustain(value: number): void {
+    const v = clamp(value, 0, 1);
+    this.updateSettings({ sustain: v });
+    this.engine.setSustain(v);
+  }
+
+  setMemory(on: boolean): void {
+    this.updateSettings({ memory: on });
+    // Turning memory off silences a latched chord that is no longer held.
+    if (!on && this.buttons.size === 0) this.setSoundingChord(null);
+    this.emit();
+  }
+
+  toggleRhythm(): void {
+    this.setRhythmPlaying(!this.rhythmPlaying);
+    this.emit();
+  }
+
+  setRhythmPlaying(playing: boolean): void {
+    if (this.rhythmPlaying === playing) return;
+    this.rhythmPlaying = playing;
+    this.engine.setRhythmPlaying(playing);
+    this.emit();
+  }
+
+  selectRhythm(index: number): void {
+    this.updateSettings({ rhythmIndex: index });
+    this.engine.setRhythmPattern(index);
+  }
+
+  setTempo(bpm: number): void {
+    const v = Math.round(clamp(bpm, TEMPO_RANGE.min, TEMPO_RANGE.max));
+    this.updateSettings({ tempo: v });
+    this.engine.setTempo(v);
+  }
+
+  setAccompaniment(on: boolean): void {
+    this.updateSettings({ accompaniment: on });
+    this.engine.setAccompaniment(on);
+  }
+
+  setSyncStart(on: boolean): void {
+    this.updateSettings({ syncStart: on });
+  }
+
+  /** Releases timers; the instance must not be used afterwards. */
+  dispose(): void {
+    this.cancelPendingRelease();
+    this.listeners.clear();
+  }
+
+  // ---- Internals --------------------------------------------------------------------------------
+
+  private pluck(zone: number): void {
+    const midi = this.harpNotes[zone];
+    if (midi === undefined) return;
+    this.engine.playHarpNote(midi);
+    this.plucks = this.plucks.map((count, z) => (z === zone ? count + 1 : count));
+  }
+
+  private updateChord(): void {
+    const held = [...this.buttons.values()].sort((a, b) => a.order - b.order).map((h) => h.button);
+    const selected = resolveChord(held);
+    if (selected) {
+      this.setHarpChord(selected);
+      this.setSoundingChord(selected);
+    } else if (!this.settings.memory) {
+      this.setSoundingChord(null);
+    }
+  }
+
+  private scheduleReleaseUpdate(): void {
+    this.cancelPendingRelease();
+    this.pendingRelease = this.timers.setTimeout(() => {
+      this.pendingRelease = null;
+      this.updateChord();
+      this.emit();
+    }, RELEASE_GRACE_MS);
+  }
+
+  private cancelPendingRelease(): void {
+    if (this.pendingRelease !== null) {
+      this.timers.clearTimeout(this.pendingRelease);
+      this.pendingRelease = null;
+    }
+  }
+
+  private setHarpChord(chord: Chord): void {
+    if (chordEquals(this.harpChord, chord)) return;
+    this.harpChord = chord;
+    this.harpNotes = strumNotes(chord);
+  }
+
+  private setSoundingChord(chord: Chord | null): void {
+    if (chordEquals(this.soundingChord, chord)) return;
+    this.soundingChord = chord;
+    this.engine.setChord(chord);
+  }
+
+  private updateSettings(patch: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...patch };
+    this.onSettingsChange(this.settings);
+    this.emit();
+  }
+
+  private applyAllSettings(): void {
+    const s = this.settings;
+    for (const part of ['chord', 'harp', 'rhythm'] as const) this.engine.setVolume(part, s.volumes[part]);
+    this.engine.setSustain(s.sustain);
+    this.engine.setRhythmPattern(s.rhythmIndex);
+    this.engine.setTempo(s.tempo);
+    this.engine.setAccompaniment(s.accompaniment);
+  }
+
+  private buildSnapshot(): InstrumentState {
+    return {
+      heldButtons: new Set(this.buttons.keys()),
+      soundingChord: this.soundingChord,
+      harpChord: this.harpChord,
+      heldZones: this.zoneHolders.map((h) => h.size > 0),
+      plucks: this.plucks,
+      rhythmPlaying: this.rhythmPlaying,
+      settings: this.settings,
+    };
+  }
+
+  private emit(): void {
+    this.snapshot = this.buildSnapshot();
+    for (const listener of this.listeners) listener();
+  }
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min;
+}
