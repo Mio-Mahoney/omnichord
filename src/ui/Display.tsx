@@ -1,0 +1,36 @@
+import { RHYTHMS } from '../audio/rhythm';
+import { chordName } from '../music/theory';
+import { useInstrumentState, useLoadStatus } from './context';
+
+/** The little screen: current chord, memory, rhythm and loading state. */
+export function Display() {
+  const state = useInstrumentState();
+  const status = useLoadStatus();
+  const { settings } = state;
+  const sounding = state.soundingChord;
+  const rhythm = RHYTHMS[settings.rhythmIndex];
+
+  return (
+    <div className="display" role="status" aria-live="polite">
+      <div className="display-chord" data-dim={!sounding || undefined}>
+        {chordName(sounding ?? state.harpChord)}
+      </div>
+      <div className="display-info">
+        <span data-on={settings.memory || undefined}>MEM</span>
+        <span>
+          {rhythm?.name ?? ''} {settings.tempo}
+        </span>
+        <span data-on={state.rhythmPlaying || undefined}>{state.rhythmPlaying ? '▶' : '■'}</span>
+      </div>
+      {status.state === 'loading' && (
+        <div className="display-loading">
+          Loading sounds {Math.round((status.loaded / status.total) * 100)}%
+          <progress value={status.loaded} max={status.total} />
+        </div>
+      )}
+      {status.state === 'error' && (
+        <div className="display-error">Could not load sounds: {status.message}</div>
+      )}
+    </div>
+  );
+}

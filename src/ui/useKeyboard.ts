@@ -1,0 +1,91 @@
+import { useEffect } from 'react';
+import { actionForCode, isInstrumentKeyEvent } from '../input/keymap';
+import { useServices } from './context';
+
+const KEY_SOURCE = 'k:';
+
+/**
+ * Plays the instrument from the computer keyboard while mounted. Every physical key is its own
+ * input, so any combination can be held at once (within what the keyboard hardware reports).
+ */
+export function useKeyboard(): void {
+  const { instrument, engine } = useServices();
+
+  useEffect(() => {
+    // Which element got focus from a mouse or touch press (as opposed to Tab).
+    let lastPointerDown = -Infinity;
+    let pointerFocused: EventTarget | null = null;
+    const onPointerDown = () => {
+      lastPointerDown = performance.now();
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      pointerFocused = performance.now() - lastPointerDown < 500 ? e.target : null;
+    };
+    const isKeyboardFocusedControl = (target: EventTarget | null) =>
+      target !== pointerFocused &&
+      target instanceof HTMLElement &&
+      target.closest('button, input, select, textarea, a') !== null;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      engine.unlock();
+      if (e.key === 'Meta') {
+        // macOS sends no keyup for keys released while Cmd is held, so let go of them now.
+        instrument.releaseSourcesWithPrefix(KEY_SOURCE);
+        return;
+      }
+      if (!isInstrumentKeyEvent(e)) return;
+      const action = actionForCode(e.code);
+      if (!action) return;
+      // Space and Escape keep their usual meaning on a control focused from the keyboard. A control
+      // that merely kept focus after a mouse click does not take them away from the instrument.
+      if ((action.kind === 'toggleRhythm' || action.kind === 'stop') && isKeyboardFocusedControl(e.target))
+        return;
+      e.preventDefault();
+      if (e.repeat) return; // auto-repeat must not retrigger notes
+      const source = KEY_SOURCE + e.code;
+      switch (action.kind) {
+        case 'chord':
+          instrument.pressChordButton(action.button, source);
+          break;
+        case 'strum':
+          instrument.pressZone(action.zone, source);
+          break;
+        case 'stop':
+          instrument.stop();
+          break;
+        case 'toggleRhythm':
+          instrument.toggleRhythm();
+          break;
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      // Always release, whatever modifiers are down now.
+      const action = actionForCode(e.code);
+      if (!action) return;
+      const source = KEY_SOURCE + e.code;
+      if (action.kind === 'chord') instrument.releaseChordButton(action.button, source);
+      else if (action.kind === 'strum') instrument.releaseZone(action.zone, source);
+    };
+    const releaseAll = () => {
+      instrument.releaseAll();
+    };
+    const onVisibility = () => {
+      if (document.hidden) instrument.releaseAll();
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('focusin', onFocusIn);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseAll);
+      document.removeEventListener('visibilitychange', onVisibility);
+      instrument.releaseAll();
+    };
+  }, [instrument, engine]);
+}

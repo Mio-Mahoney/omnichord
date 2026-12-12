@@ -1,0 +1,84 @@
+import { useRef, type CSSProperties, type PointerEvent } from 'react';
+import { strumKeyLabel } from '../input/keymap';
+import { STRUM_ZONES, noteName, strumNotes } from '../music/theory';
+import { useInstrumentState, useServices } from './context';
+import { capturePointer } from './pointer';
+
+const ZONES = Array.from({ length: STRUM_ZONES }, (_, z) => z);
+
+/**
+ * The strumplate: 12 zones, lowest note at the bottom (or the left, when laid out horizontally).
+ * Press a zone to pluck it; drag across zones with a mouse or one or more fingers to strum.
+ */
+export function Strumplate() {
+  const { instrument, engine } = useServices();
+  const state = useInstrumentState();
+  const plateRef = useRef<HTMLDivElement>(null);
+  const activePointers = useRef(new Set<number>());
+  const notes = strumNotes(state.harpChord);
+
+  const zoneAt = (e: PointerEvent): number => {
+    const plate = plateRef.current;
+    if (!plate) return 0;
+    const r = plate.getBoundingClientRect();
+    const vertical = r.height >= r.width;
+    const position = vertical ? (r.bottom - e.clientY) / r.height : (e.clientX - r.left) / r.width;
+    return Math.min(STRUM_ZONES - 1, Math.max(0, Math.floor(position * STRUM_ZONES)));
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    engine.unlock();
+    capturePointer(e.currentTarget, e.pointerId);
+    activePointers.current.add(e.pointerId);
+    instrument.movePointer(`p:${e.pointerId}`, zoneAt(e));
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!activePointers.current.has(e.pointerId)) return;
+    instrument.movePointer(`p:${e.pointerId}`, zoneAt(e));
+  };
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    if (!activePointers.current.delete(e.pointerId)) return;
+    instrument.movePointer(`p:${e.pointerId}`, null);
+  };
+
+  return (
+    <div
+      ref={plateRef}
+      className="strumplate"
+      role="group"
+      aria-label="Strumplate: drag across it to strum, or press keys 1 to ="
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onLostPointerCapture={onPointerEnd}
+      onContextMenu={(e) => {
+        e.preventDefault();
+      }}
+    >
+      {ZONES.map((z) => {
+        const midi = notes[z] ?? 0;
+        return (
+          <div
+            key={z}
+            className="strum-zone"
+            data-held={state.heldZones[z] || undefined}
+            style={{ '--zone': z } as CSSProperties}
+            title={noteName(midi)}
+          >
+            {/* Re-keyed on every pluck so the flash animation restarts. */}
+            {(state.plucks[z] ?? 0) > 0 && <span key={state.plucks[z]} className="strum-pluck" />}
+            <span className="strum-key" aria-hidden="true">
+              {strumKeyLabel(z)}
+            </span>
+            <span className="strum-note" aria-hidden="true">
+              {noteName(midi)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

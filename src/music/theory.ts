@@ -1,0 +1,161 @@
+// Music theory for the instrument: chord buttons, how held buttons combine into a chord, and which
+// notes the strumplate plays for a chord. Everything here is pure and unit tested.
+
+/** The nine button columns, left to right, in the order of the circle of fifths (as on the instrument). */
+export const ROOTS = ['Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B'] as const;
+export type Root = (typeof ROOTS)[number];
+
+/** Button rows, top to bottom. */
+export const ROWS = ['major', 'minor', 'seventh'] as const;
+export type Row = (typeof ROWS)[number];
+
+export type Quality = 'major' | 'minor' | 'seventh' | 'major7' | 'minor7' | 'diminished' | 'augmented';
+
+export interface Chord {
+  readonly root: Root;
+  readonly quality: Quality;
+}
+
+export interface ChordButton {
+  readonly root: Root;
+  readonly row: Row;
+}
+
+export const ROOT_PITCH_CLASS: Readonly<Record<Root, number>> = {
+  Eb: 3,
+  Bb: 10,
+  F: 5,
+  C: 0,
+  G: 7,
+  D: 2,
+  A: 9,
+  E: 4,
+  B: 11,
+};
+
+/**
+ * Strumplate tones of each quality, in semitones above the root. Like the recorded instrument, every
+ * strumplate chord uses three tones per octave; seventh chords drop the fifth (root, 3rd, 7th).
+ */
+export const STRUM_TONES: Readonly<Record<Quality, readonly number[]>> = {
+  major: [0, 4, 7],
+  minor: [0, 3, 7],
+  seventh: [0, 4, 10],
+  major7: [0, 4, 11],
+  minor7: [0, 3, 10],
+  diminished: [0, 3, 6],
+  augmented: [0, 4, 8],
+};
+
+export const STRUM_ZONES = 12;
+/** The strumplate starts at the first chord tone at or above F#3, the rule the recordings follow. */
+export const LOWEST_STRUM_NOTE = 54;
+
+export const DEFAULT_CHORD: Chord = { root: 'C', quality: 'major' };
+
+/**
+ * Combines the rows held for one root, following the OM-84 / OM-300 / OM-108 manuals:
+ * major + 7th = major 7th, minor + 7th = minor 7th, major + minor = diminished,
+ * major + minor + 7th = augmented.
+ */
+export function qualityForRows(rows: ReadonlySet<Row>): Quality | null {
+  const major = rows.has('major');
+  const minor = rows.has('minor');
+  const seventh = rows.has('seventh');
+  if (major && minor && seventh) return 'augmented';
+  if (major && minor) return 'diminished';
+  if (major && seventh) return 'major7';
+  if (minor && seventh) return 'minor7';
+  if (major) return 'major';
+  if (minor) return 'minor';
+  if (seventh) return 'seventh';
+  return null;
+}
+
+/**
+ * Resolves the chord selected by the held buttons, given in the order they were pressed (oldest
+ * first). The root of the most recently pressed button wins (last-note priority); every held
+ * button of that root contributes its row. Returns null when nothing is held.
+ */
+export function resolveChord(heldInPressOrder: readonly ChordButton[]): Chord | null {
+  const latest = heldInPressOrder.at(-1);
+  if (!latest) return null;
+  const rows = new Set(heldInPressOrder.filter((b) => b.root === latest.root).map((b) => b.row));
+  const quality = qualityForRows(rows);
+  return quality ? { root: latest.root, quality } : null;
+}
+
+/** MIDI notes of the 12 strumplate zones for a chord, lowest zone first. */
+export function strumNotes(chord: Chord): number[] {
+  const pcs = STRUM_TONES[chord.quality].map((s) => (ROOT_PITCH_CLASS[chord.root] + s) % 12);
+  const notes: number[] = [];
+  for (let m = LOWEST_STRUM_NOTE; notes.length < STRUM_ZONES; m++) {
+    if (pcs.includes(m % 12)) notes.push(m);
+  }
+  return notes;
+}
+
+const QUALITY_SUFFIX: Readonly<Record<Quality, string>> = {
+  major: '',
+  minor: 'm',
+  seventh: '7',
+  major7: 'maj7',
+  minor7: 'm7',
+  diminished: 'dim',
+  augmented: 'aug',
+};
+
+const DISPLAY_ROOT: Readonly<Record<Root, string>> = {
+  Eb: 'E♭',
+  Bb: 'B♭',
+  F: 'F',
+  C: 'C',
+  G: 'G',
+  D: 'D',
+  A: 'A',
+  E: 'E',
+  B: 'B',
+};
+
+export function displayRoot(root: Root): string {
+  return DISPLAY_ROOT[root];
+}
+
+export function chordName(chord: Chord): string {
+  return `${DISPLAY_ROOT[chord.root]}${QUALITY_SUFFIX[chord.quality]}`;
+}
+
+export function chordEquals(a: Chord | null, b: Chord | null): boolean {
+  return a === b || (a !== null && b !== null && a.root === b.root && a.quality === b.quality);
+}
+
+export function buttonId(button: ChordButton): string {
+  return `${button.root}:${button.row}`;
+}
+
+export const ROW_LABEL: Readonly<Record<Row, string>> = { major: 'Major', minor: 'Minor', seventh: '7th' };
+
+const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+export function noteName(midi: number): string {
+  return `${NOTE_NAMES[midi % 12] ?? '?'}${Math.floor(midi / 12) - 1}`;
+}
+
+/** Which button rows make up a chord quality (inverse of `qualityForRows`), for lighting buttons. */
+export function rowsForQuality(quality: Quality): readonly Row[] {
+  switch (quality) {
+    case 'major':
+      return ['major'];
+    case 'minor':
+      return ['minor'];
+    case 'seventh':
+      return ['seventh'];
+    case 'major7':
+      return ['major', 'seventh'];
+    case 'minor7':
+      return ['minor', 'seventh'];
+    case 'diminished':
+      return ['major', 'minor'];
+    case 'augmented':
+      return ['major', 'minor', 'seventh'];
+  }
+}

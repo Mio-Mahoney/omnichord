@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS } from './Instrument';
+import { loadSettings, parseSettings, saveSettings } from './settings';
+
+class MemoryStorage implements Pick<Storage, 'getItem' | 'setItem'> {
+  private readonly data = new Map<string, string>();
+  getItem(key: string) {
+    return this.data.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    this.data.set(key, value);
+  }
+}
+
+describe('settings', () => {
+  it('round-trips through storage', () => {
+    const storage = new MemoryStorage() as unknown as Storage;
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      tempo: 140,
+      memory: false,
+      volumes: { chord: 0.1, harp: 0.2, rhythm: 0.3 },
+    };
+    saveSettings(settings, storage);
+    expect(loadSettings(storage)).toEqual(settings);
+  });
+
+  it('falls back to defaults for missing, invalid or corrupt data', () => {
+    expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings({ tempo: 9999, sustain: -1, rhythmIndex: 42, memory: 'yes' })).toEqual(
+      DEFAULT_SETTINGS,
+    );
+    const storage = new MemoryStorage() as unknown as Storage;
+    storage.setItem('online-omnichord:settings:v1', '{not json');
+    expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('keeps valid fields and repairs the rest', () => {
+    expect(parseSettings({ volumes: { harp: 0.5, chord: 7 } }).volumes).toEqual({
+      ...DEFAULT_SETTINGS.volumes,
+      harp: 0.5,
+    });
+  });
+});
