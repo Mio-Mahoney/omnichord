@@ -2,7 +2,8 @@
 
 Audit of the online omnichord (React 15 + Howler, Create React App 1.0.10) and the plan to make it
 play more like a real Suzuki Omnichord (OM-27 / OM-84 style). Items are grouped and ordered by
-priority inside each group. Status: `planned`, `done` or `deferred` (with a reason).
+priority inside each group. Status: `done`, `deferred` (with a reason) or `not fixable`. Every planned item is done; notes
+below say where the implementation differs from the plan.
 
 ## How the audit was done
 
@@ -15,20 +16,20 @@ priority inside each group. Status: `planned`, `done` or `deferred` (with a reas
 
 ### Bugs reproduced in the original
 
-| # | Scenario | Observed |
-|---|----------|----------|
-| A | Press harp keys before any chord | Silence: the harp is disabled until a chord is chosen |
-| B | Hold a chord key (memory off) and strum | Works, but every first press of a note fetches and decodes a file |
-| C | Hold one harp key down (OS key repeat) | 11 notes for one press: every repeat event retriggers the note |
-| D | Roll quickly across 6 harp keys | A new `Howl` per note; first play of each note is late (fetch + decode) |
-| E | Memory off: hold `w`, press and release `e` | Chord stops although `w` is still held; harp then goes silent |
-| F | Shift (or Caps Lock) + chord key | Nothing: `e.key` becomes `A`, which is not mapped |
-| H | Quick `q`, `w`, `q` with memory on | 3 chord loops started, 1 stopped: a loop is left running |
-| - | Strum `1` to `=` | Pitch is not ascending: files are ordered root/3rd/5th with the 5th an octave down (C4 E4 G3 C5 ...) |
-| - | Hold a chord for more than 12 s | Loop point of the chord sample is not seamless (sample jump at the boundary) |
-| - | Change tempo | Implemented as playback rate, so the drums change pitch |
-| - | Open in Safari | Ogg Vorbis files do not play |
-| - | Switch window while holding a key | `keyup` is lost, so the chord or zone stays stuck |
+| #   | Scenario                                    | Observed                                                                                             |
+| --- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| A   | Press harp keys before any chord            | Silence: the harp is disabled until a chord is chosen                                                |
+| B   | Hold a chord key (memory off) and strum     | Works, but every first press of a note fetches and decodes a file                                    |
+| C   | Hold one harp key down (OS key repeat)      | 11 notes for one press: every repeat event retriggers the note                                       |
+| D   | Roll quickly across 6 harp keys             | A new `Howl` per note; first play of each note is late (fetch + decode)                              |
+| E   | Memory off: hold `w`, press and release `e` | Chord stops although `w` is still held; harp then goes silent                                        |
+| F   | Shift (or Caps Lock) + chord key            | Nothing: `e.key` becomes `A`, which is not mapped                                                    |
+| H   | Quick `q`, `w`, `q` with memory on          | 3 chord loops started, 1 stopped: a loop is left running                                             |
+| -   | Strum `1` to `=`                            | Pitch is not ascending: files are ordered root/3rd/5th with the 5th an octave down (C4 E4 G3 C5 ...) |
+| -   | Hold a chord for more than 12 s             | Loop point of the chord sample is not seamless (sample jump at the boundary)                         |
+| -   | Change tempo                                | Implemented as playback rate, so the drums change pitch                                              |
+| -   | Open in Safari                              | Ogg Vorbis files do not play                                                                         |
+| -   | Switch window while holding a key           | `keyup` is lost, so the chord or zone stays stuck                                                    |
 
 Root causes: the input model stores a single "current key" (`getCurrentKey`, one-hot `chords` and
 `barSelect` state) instead of the set of held inputs; key events are matched by character (`e.key`)
@@ -38,12 +39,12 @@ without filtering repeats or modifiers; audio is created per press instead of pl
 
 From the OM-84, OM-300 and OM-108 manuals: buttons of the same root combine into a richer chord.
 
-| Buttons held (same root) | Chord |
-|--------------------------|-------|
-| Major + 7th | Major 7th |
-| Minor + 7th | Minor 7th |
-| Major + Minor | Diminished |
-| Major + Minor + 7th | Augmented |
+| Buttons held (same root) | Chord      |
+| ------------------------ | ---------- |
+| Major + 7th              | Major 7th  |
+| Minor + 7th              | Minor 7th  |
+| Major + Minor            | Diminished |
+| Major + Minor + 7th      | Augmented  |
 
 The manuals do not describe buttons of different roots held together. This app uses last-note
 priority: the most recently pressed root wins, and releasing it falls back to a root that is still
@@ -51,37 +52,37 @@ held (the usual behavior of a monophonic chord selector and what players expect 
 
 ## P0: Playability
 
-1. `planned` **Simultaneous input model.** Track every held input (keyboard key, mouse, each touch) separately so a chord key, several harp keys and rolls all work together. *Fixes B, E, H and the single "current key" design.*
-2. `planned` **Ignore key repeat and modifier shortcuts.** Repeat events no longer retrigger, Ctrl/Cmd/Alt combos are left to the browser. *Fixes C and accidental notes on shortcuts.*
-3. `planned` **Physical key codes (`e.code`).** Same layout on QWERTY, AZERTY, Dvorak, with Shift or Caps Lock on. *Fixes F.*
-4. `planned` **Release everything on window blur / tab hide.** *Fixes stuck notes when focus leaves the page.*
-5. `planned` **Chord button combinations like the real instrument** (table above), including the strumplate notes of maj7, m7, dim and aug. *Requested "two chord buttons" behavior, matched to the manuals.*
-6. `planned` **Preloaded Web Audio buffers.** Fetch and decode every sample once at startup, play each note as an `AudioBufferSourceNode`. *Fixes D: no per-press fetch, decode or object churn.*
-7. `planned` **Strumplate plays before a chord is chosen** (defaults to C major, like the instrument's harp which always has a chord), and keeps the last chord when memory is off. *Fixes A; matches the info page's own description.*
-8. `planned` **Ascending strumplate.** Order the 12 zones by pitch (the first 12 chord tones from F#3 upward, the rule the samples follow). *Strumming now sweeps up or down like the real plate.*
-9. `planned` **Mouse and touch.** Chord buttons are pressable; the strumplate can be strummed by dragging, with every zone crossed between two pointer events played, and multi-touch. *Requested; was keyboard only.*
-10. `planned` **Seamless chord loops.** Crossfade the loop point when building the chord buffer. *Removes the jump every 12 s.*
+1. `done` **Simultaneous input model.** Track every held input (keyboard key, mouse, each touch) separately so a chord key, several harp keys and rolls all work together. _Fixes B, E, H and the single "current key" design._ Chord changes caused by releases wait 70 ms, so letting go of a combination a few milliseconds apart does not latch or flash the intermediate chord.
+2. `done` **Ignore key repeat and modifier shortcuts.** Repeat events no longer retrigger, Ctrl/Cmd/Alt combos are left to the browser. _Fixes C and accidental notes on shortcuts._ On macOS no `keyup` arrives for keys released while Cmd is held, so pressing Cmd releases the held keys.
+3. `done` **Physical key codes (`e.code`).** Same layout on QWERTY, AZERTY, Dvorak, with Shift or Caps Lock on. _Fixes F._
+4. `done` **Release everything on window blur / tab hide.** _Fixes stuck notes when focus leaves the page._
+5. `done` **Chord button combinations like the real instrument** (table above), including the strumplate notes of maj7, m7, dim and aug. _Requested "two chord buttons" behavior, matched to the manuals._ The strumplate notes of every combination come from real recordings; maj7 and m7 chord sounds layer two recordings (C maj7 = C + the upper part of Em); dim and aug keep the recorded bass with a synthesized upper part, since no recordings exist. Levels were measured to match the recorded chords within about 1 dB.
+6. `done` **Preloaded Web Audio buffers.** Fetch and decode every sample once at startup, play each note as an `AudioBufferSourceNode`. _Fixes D: no per-press fetch, decode or object churn._
+7. `done` **Strumplate plays before a chord is chosen** (defaults to C major, like the instrument's harp which always has a chord), and keeps the last chord when memory is off. _Fixes A; matches the info page's own description._
+8. `done` **Ascending strumplate.** Order the 12 zones by pitch (the first 12 chord tones from F#3 upward, the rule the samples follow). _Strumming now sweeps up or down like the real plate._
+9. `done` **Mouse and touch.** Chord buttons are pressable; the strumplate can be strummed by dragging, with every zone crossed between two pointer events played, and multi-touch. _Requested; was keyboard only._
+10. `done` **Seamless chord loops.** Crossfade the loop point when building the chord buffer. _Removes the jump every 12 s._ The crossfade gain is corrected for the correlation of the two regions; measured loop-point jumps are below normal sample-to-sample variation for all 27 loops.
 
 ## P1: Instrument features
 
-11. `planned` **Harp sustain control** (short to long decay). *Real Omnichords have a sustain control for the strumplate.*
-12. `planned` **Rhythm section with start/stop, 6 patterns and pitch-preserving tempo.** Rhythm loops are sliced at their onsets and rescheduled, so tempo changes speed without changing pitch; BPM shown. *Tempo by playback rate detuned the drums; the old "volume 0 means off" had no real start/stop.*
-13. `planned` **Auto accompaniment synced to the chord.** While the rhythm runs, bass (root/fifth) and chord stabs play in the pattern and follow the current chord, switchable on/off. *Core behavior of the OM-84 rhythm section (auto bass/chord).*
-14. `planned` **Separate chord, harp and rhythm volume with visible levels**, applied live (harp volume used to apply only to new notes). *Mixing like the instrument's three volume knobs.*
-15. `planned` **Memory mode with indicator.** On: chord keeps sounding after release. Off: chord sounds only while held, harp keeps the last chord. *Existing feature, now visible and correct.*
-16. `planned` **Visible feedback.** Held buttons, the sounding chord, every active strumplate zone, and a display with chord name, rhythm and tempo. *Only one zone could light up before, and nothing showed the chord name.*
-17. `planned` **Sync start.** Optionally start the rhythm on the next chord press. *Common Omnichord rhythm feature, cheap once the scheduler exists.*
-18. `planned` **Remember settings** (volumes, sustain, tempo, rhythm, memory) in local storage. *Personal instrument; settings should survive reloads.*
+11. `done` **Harp sustain control** (short to long decay). _Real Omnichords have a sustain control for the strumplate._
+12. `done` **Rhythm section with start/stop, 6 patterns and pitch-preserving tempo.** Rhythm loops are sliced at their onsets and rescheduled, so tempo changes speed without changing pitch; BPM shown. _Tempo by playback rate detuned the drums; the old "volume 0 means off" had no real start/stop._ Slices start on whole sample frames; at the recorded tempo the sliced playback reproduces the original loop at more than 110 dB SNR (measured with an OfflineAudioContext).
+13. `done` **Auto accompaniment synced to the chord.** While the rhythm runs, bass (root/fifth) and chord stabs play in the pattern and follow the current chord, switchable on/off. _Core behavior of the OM-84 rhythm section (auto bass/chord)._ The bass is a small synth voice (no isolated bass recordings exist), level-matched to the chords.
+14. `done` **Separate chord, harp and rhythm volume with visible levels**, applied live (harp volume used to apply only to new notes). _Mixing like the instrument's three volume knobs._
+15. `done` **Memory mode with indicator.** On: chord keeps sounding after release. Off: chord sounds only while held, harp keeps the last chord. _Existing feature, now visible and correct._
+16. `done` **Visible feedback.** Held buttons, the sounding chord, every active strumplate zone, and a display with chord name, rhythm and tempo. _Only one zone could light up before, and nothing showed the chord name._
+17. `done` **Sync start.** Optionally start the rhythm on the next chord press. _Common Omnichord rhythm feature, cheap once the scheduler exists._
+18. `done` **Remember settings** (volumes, sustain, tempo, rhythm, memory) in local storage. _Personal instrument; settings should survive reloads._
 
 ## P2: Platform and quality
 
-19. `planned` **Safari-compatible audio.** Convert to MP3 (plays in Chrome, Firefox/Zen and Safari), mono (all samples are mono content: L = R), one harp recording per pitch (48 instead of 324 near-identical files), and calibrate decoder delay at startup so loops and note starts are sample accurate. Original Ogg files are kept as masters. *Safari cannot decode Ogg; total download drops from about 12 MB.*
-20. `planned` **Toolchain: Vite + current React + TypeScript.** Drop CRA 1.0.10, Howler, lodash and react-router (the info view uses a hash link, so any static server works). *CRA 1.0.10 needs legacy OpenSSL flags and old dependencies.*
-21. `planned` **Offline PWA.** Relative asset paths, service worker precaching the app and every sample, web app manifest with original icons. *Must work fully offline and from a plain local HTTP server.*
-22. `planned` **Lint, typecheck, unit tests and end-to-end tests** (ESLint, Prettier, `tsc`, Vitest, Playwright including an offline reload test). *There was only a CRA smoke test.*
-23. `planned` **Original, responsive look without Suzuki logos or photos**, accessible controls (labels, focus states, `aria-pressed`). *Avoids copying trademarks; the old layout used fixed background images.*
-24. `planned` **Audio unlock and loading progress.** A start overlay resumes the AudioContext on the first gesture and shows sample loading progress. *Browsers block audio until a user gesture.*
-25. `planned` **Info page and README updated**, keeping the upstream credit and links. *Instructions were out of date (Safari, clicking chords, rhythm on/off).*
+19. `done` **Safari-compatible audio.** Convert to MP3 (plays in Chrome, Firefox/Zen and Safari), mono (all samples are mono content: L = R), one harp recording per pitch (48 instead of 324 near-identical files), and calibrate decoder delay at startup so loops and note starts are sample accurate. Original Ogg files are kept as masters. _Safari cannot decode Ogg; total download drops from about 12 MB._ Result: 4.5 MB; MP3 versus master measures 35 to 54 dB SNR. All 324 harp recordings were verified against the expected chord tones.
+20. `done` **Toolchain: Vite + current React + TypeScript.** Drop CRA 1.0.10, Howler, lodash and react-router (the info view uses a hash link, so any static server works). _CRA 1.0.10 needs legacy OpenSSL flags and old dependencies._
+21. `done` **Offline PWA.** Relative asset paths, service worker precaching the app and every sample, web app manifest with original icons. _Must work fully offline and from a plain local HTTP server._
+22. `done` **Lint, typecheck, unit tests and end-to-end tests** (ESLint, Prettier, `tsc`, Vitest, Playwright including an offline reload test). _There was only a CRA smoke test._
+23. `done` **Original, responsive look without Suzuki logos or photos**, accessible controls (labels, focus states, `aria-pressed`). _Avoids copying trademarks; the old layout used fixed background images._
+24. `done` **Audio unlock and loading progress.** A start overlay resumes the AudioContext on the first gesture and shows sample loading progress. _Browsers block audio until a user gesture._ Implemented without a blocking overlay: the first key press, click or touch unlocks audio and plays at the same time, and the display shows loading progress.
+25. `done` **Info page and README updated**, keeping the upstream credit and links. _Instructions were out of date (Safari, clicking chords, rhythm on/off)._
 
 ## Deferred / out of scope
 
@@ -90,4 +91,10 @@ held (the usual behavior of a monophonic chord selector and what players expect 
 - `deferred` **More voices / OM-108 sounds.** Would need new recordings; only OM-27 samples exist.
 - `not fixable` **Keyboard ghosting.** Many keyboards cannot report certain 3+ key combinations; this is hardware and documented in the help text.
 
-(More entries are added during implementation where needed.)
+- `deferred` **Automated runs in Safari (WebKit) and Firefox.** The automated suite runs in Chromium here; Playwright's Firefox and WebKit downloads are blocked in this environment. `npm run test:e2e:all` runs the same suite in all three on a machine that can install them.
+
+## Verification
+
+- Unit tests (Vitest, 59): chord combinations, strumplate layout against the shipped samples, the instrument state machine with a fake engine (held keys, repeats, rolls, pointer strums, memory, release grace, blur, stop), keymap, settings, DSP and the rhythm scheduler.
+- End-to-end tests (Playwright, 24, Chromium, stable over 3 repeated runs): every bug in the table above is replayed against the production build and now behaves correctly; harp notes start within the key event (under 10 ms, no fetch or decode); mouse and two-finger strums; rhythm, sync start and auto bass; settings persistence; an offline reload that still loads and plays.
+- The production build was also served by `python3 -m http.server` from a sub-folder: service worker scope, offline reload and playback work with no errors.
