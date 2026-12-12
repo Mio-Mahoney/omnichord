@@ -1,0 +1,311 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { SavedTake } from '../loop/storage';
+import type { Take } from '../loop/take';
+import { useInstrumentState, useLooperState, useServices } from './context';
+import { describeTake, downloadBlob, exportFits, readTakeFile, takeToJsonBlob, takeToWav } from './takeFiles';
+
+const REPEATS = [1, 2, 4, 8] as const;
+
+/** The takes window: save the loop, export it as audio, and load or import saved takes. */
+export function TakesDialog({ onClose }: { onClose: () => void }) {
+  const services = useServices();
+  const { looper, takes, instrument } = services;
+  const { take, phase } = useLooperState();
+  const { settings } = useInstrumentState();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const titleId = useId();
+  const nameId = useId();
+  const repeatsId = useId();
+  const [saved, setSaved] = useState<SavedTake[]>(() => takes.list());
+  const [name, setName] = useState(() => takes.nextName());
+  const [repeats, setRepeats] = useState<number>(4);
+  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    instrument.releaseAll();
+    el.showModal();
+    return () => {
+      el.close();
+    };
+  }, [instrument]);
+
+  const refresh = () => {
+    setSaved(takes.list());
+  };
+  const fail = (e: unknown) => {
+    const text =
+      e instanceof DOMException && e.name === 'QuotaExceededError'
+        ? 'There is no room left to save takes. Delete some first.'
+        : e instanceof Error
+          ? e.message
+          : String(e);
+    setStatus({ text, error: true });
+  };
+
+  const save = () => {
+    if (!take) return;
+    const label = name.trim() || takes.nextName();
+    try {
+      takes.save(take, label);
+      refresh();
+      setName(takes.nextName());
+      setStatus({ text: `Saved “${label}”.` });
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const exportWav = async (source: Take, label: string) => {
+    if (busy) return;
+    setBusy(true);
+    setStatus({ text: 'Rendering audio…' });
+    try {
+      downloadBlob(await takeToWav(services, source, repeats), label, 'wav');
+      setStatus({ text: `Exported “${label}” as WAV.` });
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const load = (entry: SavedTake) => {
+    looper.load(entry.take);
+    setStatus({ text: `Loaded “${entry.name}”. Press Play to hear it.` });
+  };
+
+  const remove = (entry: SavedTake) => {
+    takes.remove(entry.id);
+    refresh();
+    setStatus({ text: `Deleted “${entry.name}”.` });
+  };
+
+  const importFile = async (file: File) => {
+    try {
+      const parsed = await readTakeFile(file);
+      takes.save(parsed.take, parsed.name);
+      refresh();
+      setStatus({ text: `Imported “${parsed.name}”.` });
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const recordingNow = phase === 'armed' || phase === 'recording';
+  const fits = take ? exportFits(take, repeats, settings.tempo) : true;
+
+  return (
+    // Escape (the cancel event) closes the dialog through React state.
+    <dialog
+      ref={dialog}
+      className="takes-dialog"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        // A click on the backdrop (outside the dialog box) closes it.
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="takes-body">
+        <header className="takes-header">
+          <h2 id={titleId}>Takes</h2>
+          <button type="button" className="takes-close" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </header>
+
+        <section className="takes-section" aria-label="Current loop">
+          <h3>Current loop</h3>
+          {take && !recordingNow ? (
+            <>
+              <p className="takes-meta">{describeTake(take, settings.tempo)}</p>
+              <form
+                className="takes-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  save();
+                }}
+              >
+                <label htmlFor={nameId} className="visually-hidden">
+                  Name
+                </label>
+                <input
+                  id={nameId}
+                  type="text"
+                  value={name}
+                  maxLength={80}
+                  autoComplete="off"
+                  onChange={(e) => {
+                    setName(e.currentTarget.value);
+                  }}
+                />
+                <button type="submit" className="transport-button">
+                  Save
+                </button>
+              </form>
+              <div className="takes-row">
+                <label htmlFor={repeatsId}>Export</label>
+                <select
+                  id={repeatsId}
+                  value={repeats}
+                  onChange={(e) => {
+                    setRepeats(Number(e.currentTarget.value));
+                  }}
+                >
+                  {REPEATS.map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? 'once' : `${n} times`}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="transport-button"
+                  disabled={busy || !fits}
+                  onClick={() => {
+                    void exportWav(take, name.trim() || 'loop');
+                  }}
+                >
+                  WAV
+                </button>
+                <button
+                  type="button"
+                  className="transport-button"
+                  onClick={() => {
+                    downloadBlob(takeToJsonBlob(take, name.trim() || 'loop'), name.trim() || 'loop', 'json');
+                  }}
+                >
+                  Take file
+                </button>
+              </div>
+              {!fits && <p className="takes-meta">Too long to export that many times: choose fewer.</p>}
+            </>
+          ) : (
+            <p className="takes-meta">
+              {recordingNow
+                ? 'Finish recording to save the loop.'
+                : 'Record a loop with Rec to save it here.'}
+            </p>
+          )}
+        </section>
+
+        <section className="takes-section" aria-label="Saved takes">
+          <h3>Saved</h3>
+          {saved.length === 0 ? (
+            <p className="takes-meta">No saved takes yet.</p>
+          ) : (
+            <ul className="takes-list">
+              {saved.map((entry) => (
+                <li key={entry.id}>
+                  <div className="takes-entry">
+                    <span className="takes-name">{entry.name}</span>
+                    <span className="takes-meta">
+                      {describeTake(entry.take, entry.take.rhythm?.tempo ?? settings.tempo)} ·{' '}
+                      {formatDate(entry.savedAt)}
+                    </span>
+                  </div>
+                  <div className="takes-actions">
+                    <button
+                      type="button"
+                      className="transport-button"
+                      aria-label={`Load ${entry.name}`}
+                      onClick={() => {
+                        load(entry);
+                      }}
+                    >
+                      Load
+                    </button>
+                    <button
+                      type="button"
+                      className="transport-button"
+                      aria-label={`Download ${entry.name} as a take file`}
+                      onClick={() => {
+                        downloadBlob(takeToJsonBlob(entry.take, entry.name), entry.name, 'json');
+                      }}
+                    >
+                      File
+                    </button>
+                    <DeleteButton
+                      label={`Delete ${entry.name}`}
+                      onDelete={() => {
+                        remove(entry);
+                      }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="takes-row">
+            <button
+              type="button"
+              className="transport-button"
+              onClick={() => {
+                fileInput.current?.click();
+              }}
+            >
+              Import take file…
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                e.currentTarget.value = '';
+                if (file) void importFile(file);
+              }}
+            />
+          </div>
+        </section>
+
+        <p className="takes-status" role="status" data-error={status?.error || undefined}>
+          {status?.text ?? ''}
+        </p>
+      </div>
+    </dialog>
+  );
+}
+
+/** Delete asks once more before it deletes. */
+function DeleteButton({ label, onDelete }: { label: string; onDelete: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (!confirm) return;
+    const id = setTimeout(() => {
+      setConfirm(false);
+    }, 3000);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [confirm]);
+  return (
+    <button
+      type="button"
+      className="transport-button"
+      data-confirm={confirm || undefined}
+      aria-label={confirm ? `Confirm: ${label}` : label}
+      onClick={() => {
+        if (confirm) onDelete();
+        else setConfirm(true);
+      }}
+    >
+      {confirm ? 'Sure?' : 'Delete'}
+    </button>
+  );
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}

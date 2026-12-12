@@ -32,7 +32,18 @@ export function ChordButtons() {
   };
 
   return (
-    <div className="chord-buttons" role="group" aria-label="Chord buttons">
+    <div
+      className="chord-buttons"
+      role="group"
+      aria-label="Chord buttons"
+      data-locked={state.chordsFollowLoop || undefined}
+      aria-describedby={state.chordsFollowLoop ? 'chords-locked' : undefined}
+    >
+      {state.chordsFollowLoop && (
+        <p className="chord-lock" id="chords-locked">
+          Chords follow the loop
+        </p>
+      )}
       <div className="chord-roots" aria-hidden="true">
         {ROOTS.map((root) => (
           <span key={root}>{displayRoot(root)}</span>

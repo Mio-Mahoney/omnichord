@@ -1,7 +1,8 @@
 # Online Omnichord
 
-A browser omnichord: 27 chord buttons, a strumplate harp and a rhythm section with auto
-accompaniment, played with the computer keyboard, the mouse or touch. It is a static site with no
+A browser omnichord: 27 chord buttons, a strumplate harp, a rhythm section with auto
+accompaniment and a looper with overdubs, saved takes and WAV export, played with the computer
+keyboard, the mouse or touch. It is a static site with no
 backend, and after the first visit it works fully offline (installable as an app).
 
 ![The instrument with a C major 7th held and three strumplate zones playing](docs/screenshot.png)
@@ -20,12 +21,19 @@ This is a personal, modified copy of [arcticmatt/online-omnichord](https://githu
 | two or three buttons of one column | maj7 (major + 7th), m7 (minor + 7th), dim (major + minor), aug (all three) |
 | <kbd>1</kbd> ... <kbd>=</kbd>      | the 12 strumplate zones, low to high                                       |
 | <kbd>Space</kbd>                   | rhythm start / stop                                                        |
+| <kbd>Enter</kbd>                   | loop: record, close the loop, overdub                                      |
 | <kbd>Esc</kbd>                     | stop everything                                                            |
 
 Any number of keys can be held together. Keys work by position, so the layout is the same on any
 keyboard language. The chord buttons can also be clicked or touched, and the strumplate strummed
 by dragging across it (several fingers at once on touch screens). The info page in the app
 (`Instructions & info`) explains every control.
+
+The Loop controls record a chord progression with strumplate notes and play it back while you
+play over it. With the rhythm running, loops start on a bar line and are whole bars long. Overdubs
+add strumplate layers (Undo removes the last). Takes are saved in the browser's local storage, can
+be exported and imported as JSON take files, and render to a WAV file offline with the same sound
+engine.
 
 ## Requirements
 
@@ -176,10 +184,17 @@ src/
   input/keymap.ts          keyboard layout (physical key codes)
   instrument/Instrument.ts state machine: held inputs -> chord, harp notes, rhythm (no audio)
   instrument/settings.ts   settings persistence
+  loop/Looper.ts           the looper: record, play, overdub, undo (no audio)
+  loop/take.ts             take model, closing a pass into a loop, take files
+  loop/storage.ts          working take and saved takes in local storage
   audio/loader.ts          fetch, decode, calibrate and prepare all samples once
-  audio/engine.ts          Web Audio engine: buses, chord pad, harp voices, rhythm
-  audio/scheduler.ts       lookahead rhythm scheduler
+  audio/engine.ts          live Web Audio engine: the sound graph on the shared transport
+  audio/graph.ts           buses, chord pad, harp voices, rhythm voices (live or offline)
+  audio/transport.ts       shared lookahead clock that the rhythm and the loop schedule on
+  audio/rhythmTrack.ts     rhythm patterns as a transport track
+  audio/padTimeline.ts     chord pad changes scheduled ahead in time
   audio/rhythm.ts          rhythm slices and auto accompaniment patterns
+  audio/render.ts          offline rendering of a take; audio/wav.ts encodes it
   audio/voices.ts          chord, bass and drum-slice voices
   audio/dsp.ts             decoder delay measurement, seamless loops
   ui/                      React components

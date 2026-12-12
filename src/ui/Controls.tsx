@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { RHYTHMS } from '../audio/rhythm';
 import { TEMPO_RANGE, type Part } from '../instrument/Instrument';
+import { LoopControls } from './LoopControls';
 import { useInstrumentState, useServices } from './context';
 
 /** The left-hand panel: memory, volumes, sustain and the rhythm section. */
@@ -105,6 +106,10 @@ export function Controls() {
           }}
         />
         {volume('rhythm', 'Volume')}
+      </Group>
+
+      <Group title="Loop">
+        <LoopControls />
       </Group>
     </div>
   );

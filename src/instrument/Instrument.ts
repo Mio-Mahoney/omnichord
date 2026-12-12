@@ -70,6 +70,8 @@ export interface InstrumentState {
   /** For each zone, how many times it was plucked (lets the UI restart a pluck animation). */
   readonly plucks: readonly number[];
   readonly rhythmPlaying: boolean;
+  /** A playing loop sets the chord; the chord buttons do nothing meanwhile. */
+  readonly chordsFollowLoop: boolean;
   readonly settings: Settings;
 }
 
@@ -115,6 +117,7 @@ export class Instrument {
   private harpChord: Chord = DEFAULT_CHORD;
   private harpNotes: number[] = strumNotes(DEFAULT_CHORD);
   private rhythmPlaying = false;
+  private chordsFollowLoop = false;
   private settings: Settings;
   private snapshot: InstrumentState;
 
@@ -150,9 +153,16 @@ export class Instrument {
       return;
     }
     this.buttons.set(id, { button, sources: new Set([source]), order: ++this.pressCounter });
+    if (this.chordsFollowLoop) {
+      this.emit();
+      return;
+    }
     this.cancelPendingRelease();
+    // Sync start: the rhythm starts with this chord. It starts first, so a looper waiting to record
+    // starts on the rhythm's first beat, with this chord.
+    if (this.settings.syncStart && !this.rhythmPlaying && resolveChord(this.heldInOrder()))
+      this.setRhythmPlaying(true);
     this.updateChord();
-    if (this.settings.syncStart && !this.rhythmPlaying && this.soundingChord) this.setRhythmPlaying(true);
     this.emit();
   }
 
@@ -162,7 +172,7 @@ export class Instrument {
     if (!held?.sources.delete(source)) return;
     if (held.sources.size > 0) return;
     this.buttons.delete(id);
-    this.scheduleReleaseUpdate();
+    if (!this.chordsFollowLoop) this.scheduleReleaseUpdate();
     this.emit();
   }
 
@@ -233,7 +243,7 @@ export class Instrument {
     for (const holders of this.zoneHolders) holders.clear();
     this.pointerZones.clear();
     this.cancelPendingRelease();
-    this.updateChord();
+    if (!this.chordsFollowLoop) this.updateChord();
     this.emit();
   }
 
@@ -263,7 +273,7 @@ export class Instrument {
   setMemory(on: boolean): void {
     this.updateSettings({ memory: on });
     // Turning memory off silences a latched chord that is no longer held.
-    if (!on && this.buttons.size === 0) this.setSoundingChord(null);
+    if (!on && this.buttons.size === 0 && !this.chordsFollowLoop) this.setSoundingChord(null);
     this.emit();
   }
 
@@ -299,6 +309,40 @@ export class Instrument {
     this.updateSettings({ syncStart: on });
   }
 
+  // ---- Looper (see LoopHost) -----------------------------------------------------------------------
+
+  setChordsFollowLoop(on: boolean): void {
+    if (this.chordsFollowLoop === on) return;
+    this.chordsFollowLoop = on;
+    this.cancelPendingRelease();
+    // Back in charge: buttons still held set the chord.
+    if (!on) this.updateChord();
+    this.emit();
+  }
+
+  /** The loop's chord (already scheduled in the engine): what the display shows and the harp plays. */
+  followLoopChord(chord: Chord | null): void {
+    if (chord) this.setHarpChord(chord);
+    if (chordEquals(this.soundingChord, chord)) return;
+    this.soundingChord = chord;
+    this.emit();
+  }
+
+  isRhythmPlaying(): boolean {
+    return this.rhythmPlaying;
+  }
+
+  rhythmSettings(): { index: number; tempo: number; accompaniment: boolean } {
+    const s = this.settings;
+    return { index: s.rhythmIndex, tempo: s.tempo, accompaniment: s.accompaniment };
+  }
+
+  applyRhythmSettings(r: { index: number; tempo: number; accompaniment: boolean }): void {
+    this.selectRhythm(r.index);
+    this.setTempo(r.tempo);
+    this.setAccompaniment(r.accompaniment);
+  }
+
   /** Releases timers; the instance must not be used afterwards. */
   dispose(): void {
     this.cancelPendingRelease();
@@ -314,9 +358,12 @@ export class Instrument {
     this.plucks = this.plucks.map((count, z) => (z === zone ? count + 1 : count));
   }
 
+  private heldInOrder(): ChordButton[] {
+    return [...this.buttons.values()].sort((a, b) => a.order - b.order).map((h) => h.button);
+  }
+
   private updateChord(): void {
-    const held = [...this.buttons.values()].sort((a, b) => a.order - b.order).map((h) => h.button);
-    const selected = resolveChord(held);
+    const selected = resolveChord(this.heldInOrder());
     if (selected) {
       this.setHarpChord(selected);
       this.setSoundingChord(selected);
@@ -376,6 +423,7 @@ export class Instrument {
       heldZones: this.zoneHolders.map((h) => h.size > 0),
       plucks: this.plucks,
       rhythmPlaying: this.rhythmPlaying,
+      chordsFollowLoop: this.chordsFollowLoop,
       settings: this.settings,
     };
   }
