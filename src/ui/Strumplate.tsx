@@ -15,7 +15,8 @@ export function Strumplate() {
   const state = useInstrumentState();
   const plateRef = useRef<HTMLDivElement>(null);
   const activePointers = useRef(new Set<number>());
-  const notes = strumNotes(state.harpChord);
+  // Labelled with the notes as they sound, transpose included.
+  const notes = strumNotes(state.harpChord).map((midi) => midi + state.settings.transpose);
 
   const zoneAt = (e: PointerEvent): number => {
     const plate = plateRef.current;

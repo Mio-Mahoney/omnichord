@@ -18,6 +18,8 @@ export function ChordButtons() {
   const state = useInstrumentState();
   const sounding = state.soundingChord;
   const litRows = sounding ? rowsForQuality(sounding.quality) : [];
+  // Columns are labelled with the key they sound in, so a transposed instrument reads true.
+  const { transpose } = state.settings;
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>, button: ChordButton) => {
     if (e.button !== 0) return;
@@ -46,7 +48,7 @@ export function ChordButtons() {
       )}
       <div className="chord-roots" aria-hidden="true">
         {ROOTS.map((root) => (
-          <span key={root}>{displayRoot(root)}</span>
+          <span key={root}>{displayRoot(root, transpose)}</span>
         ))}
       </div>
       {ROWS.map((row, rowIndex) => (
@@ -68,7 +70,7 @@ export function ChordButtons() {
                 data-held={held || undefined}
                 data-lit={lit || undefined}
                 aria-pressed={held}
-                aria-label={`${displayRoot(root)} ${ROW_LABEL[row]} (key ${key})`}
+                aria-label={`${displayRoot(root, transpose)} ${ROW_LABEL[row]} (key ${key})`}
                 onPointerDown={(e) => {
                   onPointerDown(e, button);
                 }}

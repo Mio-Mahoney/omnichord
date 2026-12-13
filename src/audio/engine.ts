@@ -164,6 +164,10 @@ export class WebAudioEngine implements SoundEngine {
     this.graph.setHarpVoice(voice);
   }
 
+  setTranspose(semitones: number): void {
+    this.graph.setTranspose(semitones, this.now());
+  }
+
   setRhythmPlaying(playing: boolean): void {
     if (this.rhythmPlaying === playing) return;
     this.rhythmPlaying = playing;
@@ -211,7 +215,12 @@ export class WebAudioEngine implements SoundEngine {
 
   /** Current settings, for rendering a take with the same sound. */
   mixSettings(): MixSettings {
-    return { volumes: { ...this.volumes }, sustain: this.graph.sustain, ...this.sound };
+    return {
+      volumes: { ...this.volumes },
+      sustain: this.graph.sustain,
+      transpose: this.graph.transpose,
+      ...this.sound,
+    };
   }
 
   // ---- Internals --------------------------------------------------------------------------------
