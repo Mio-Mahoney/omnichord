@@ -103,35 +103,43 @@ is opened while the server is running a newer build, the footer offers to reload
 or AppImage (Linux) that needs no server and no browser. It runs the same engine as Chrome, the one
 the test suite covers. The tradeoff is size: about 270 MB installed, since it bundles Chromium.
 
-Requires Node.js 22.12+ and `npm install` in the repository root (the desktop build runs the web
-build first). Build it on the platform you want it for:
+Requires Node.js 22.12+. Build it on the platform you want it for, from the repository root:
+
+```bash
+npm run desktop
+```
+
+That one command installs the dependencies when they are missing or out of date, builds the web
+app, and writes the installer to `desktop/release/`: a `.dmg` on macOS, an `.exe` installer on
+Windows, an AppImage on Linux. On macOS, open the `.dmg` and drag Online Omnichord to Applications.
+Options go after `--`:
+
+```bash
+npm run desktop -- --test             # also run the desktop tests against the packaged app
+npm run desktop -- --arch universal   # macOS: one app for Apple silicon and Intel Macs (twice the size)
+npm run desktop -- --dir              # unpacked app only, faster (desktop/release/mac*/Online Omnichord.app)
+npm run desktop -- --help             # all options
+```
+
+macOS apps can only be built on a Mac, and building the Windows installer anywhere but Windows
+needs Wine. To get both without either, run the **Desktop app** workflow in GitHub Actions (Actions >
+Desktop app > Run workflow). It builds and tests a universal `.dmg` on a Mac and an `.exe` installer
+on Windows, and attaches them to the run as artifacts. It also runs on `v*` tags and on pull
+requests that change the desktop build.
+
+`desktop/` has its own commands for working on the shell itself:
 
 ```bash
 cd desktop
-```
-
-```bash
-npm install
-```
-
-```bash
-npm run dist
-```
-
-`npm run dist` builds the web app and writes the installer to `desktop/release/`: a `.dmg` on macOS,
-an `.exe` installer on Windows, an AppImage on Linux. On macOS, open the `.dmg` and drag Online
-Omnichord to Applications. Other commands in `desktop/`:
-
-```bash
 npm start          # build the web app and run it in Electron without packaging
-npm run pack       # unpacked app only, faster (desktop/release/mac*/Online Omnichord.app on macOS)
 ```
 
 The macOS build is ad-hoc signed, which is enough to run it on the Mac that built it. Copying it to
-another Mac makes Gatekeeper block it until you allow it with Open Anyway in System Settings >
+another Mac, or downloading the one GitHub Actions builds, makes Gatekeeper block it until you allow it with Open Anyway in System Settings >
 Privacy & Security. Distributing it properly needs an Apple Developer ID certificate and
-notarization. The build targets the Mac's own processor; add `-- --universal` to `npm run dist` for
-one app that runs on both Apple silicon and Intel Macs (twice the size).
+notarization, which this build does not do yet. The build targets the Mac's own processor unless you pass
+`--arch universal`. The Windows installer is unsigned, so Windows SmartScreen warns before the first
+run until you choose More info > Run anyway.
 
 How it works: `desktop/main.js` serves `dist/` from inside the app over a private `app://` scheme,
 so no port is opened and no service worker is needed. Links to other sites open in the default
@@ -203,5 +211,6 @@ src/
   ui/                      React components
 e2e/                       Playwright tests
 desktop/                   Electron desktop app (main.js, packaging config, its own tests)
-scripts/                   sample and icon generation
+scripts/                   sample, icon and desktop app builds
+.github/workflows/desktop.yml  builds and tests the desktop app on macOS and Windows
 ```

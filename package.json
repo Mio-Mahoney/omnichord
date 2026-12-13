@@ -21,7 +21,8 @@
     "test:desktop": "playwright test -c desktop/playwright.config.ts",
     "test:e2e:all": "playwright test",
     "samples": "node scripts/build-samples.mjs",
-    "icons": "node scripts/build-icons.mjs"
+    "icons": "node scripts/build-icons.mjs",
+    "desktop": "node scripts/build-desktop.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
