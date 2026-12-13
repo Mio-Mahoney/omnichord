@@ -1,0 +1,66 @@
+# Builds the offline desktop app for macOS and Windows on GitHub's own machines, tests each
+# packaged app, and keeps the installers as downloadable artifacts of the run (Actions > this
+# run > Artifacts). Locally, `npm run desktop` does the same for the computer it runs on.
+#
+# macOS minutes count ten times against the account's Actions allowance on a private repository,
+# so this runs on demand, on version tags, and on pull requests that change the build itself,
+# not on every push.
+name: Desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'scripts/build-desktop.mjs'
+      - 'desktop/**'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # One app for both Apple silicon and Intel Macs.
+          - name: macOS
+            os: macos-latest
+            args: --arch universal
+            files: desktop/release/*.dmg
+          - name: Windows
+            os: windows-latest
+            args: --arch x64
+            files: desktop/release/*.exe
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Build and test the desktop app
+        run: npm run desktop -- --test ${{ matrix.args }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: online-omnichord-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 30
