@@ -140,6 +140,22 @@ describe('take files', () => {
     expect(parseChordCode('H7')).toBeNull();
   });
 
+  it('keeps an event just before the end inside the loop when rounding', () => {
+    const edge: Take = { ...take, length: 8, layers: [[{ at: 8 - 4e-7, midi: 60 }]] };
+    const file = takeToFile(edge, 'edge');
+    expect(file.layers[0]?.[0]?.[0]).toBeLessThan(8);
+    const parsed = parseTakeFile(JSON.parse(JSON.stringify(file)));
+    expect(parsed?.take.layers[0]?.[0]?.at).toBeLessThan(8);
+  });
+
+  it('reads files that hold an event at the very end, keeping it inside the loop', () => {
+    const file = { ...takeToFile(take, 'x'), length: 8, layers: [[[8, 60]]] };
+    const at = parseTakeFile(file)?.take.layers[0]?.[0]?.at;
+    expect(at).toBeDefined();
+    expect(at).toBeLessThan(8);
+    expect(at).toBeCloseTo(8, 5);
+  });
+
   it('rejects anything that is not a valid take', () => {
     const good = takeToFile(take, 'x');
     const bad: unknown[] = [
@@ -152,6 +168,7 @@ describe('take files', () => {
       { ...good, chords: [[0, 'Q']] },
       { ...good, layers: [] },
       { ...good, layers: [[[9, 60]]] }, // past the end
+      { ...good, layers: [[[-0.5, 60]]] },
       { ...good, layers: [[[1, 200]]] },
       { ...good, rhythm: { index: 99, tempo: 100, accompaniment: true } },
     ];

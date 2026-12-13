@@ -151,6 +151,17 @@ describe('Looper without the rhythm (free loops)', () => {
     expect(relative(harp, t0)).toEqual([1, 1.25, 1.75, 2, 2.25, 2.75, 3]);
   });
 
+  it('does not start recording when a chord is released (memory off)', () => {
+    const { looper, run, chord, phase } = setup();
+    chord(C);
+    looper.rec();
+    run(0.5);
+    chord(null);
+    expect(phase()).toBe('armed');
+    chord(F);
+    expect(phase()).toBe('recording');
+  });
+
   it('takes a second press within 0.4 s as a double press and keeps recording', () => {
     const { looper, run, note, phase } = setup();
     looper.rec();
@@ -268,6 +279,64 @@ describe('Looper with the rhythm', () => {
     run(0.2);
     note(64); // still in bar 1: recorded
     run(0.5);
+    expect(phase()).toBe('playing');
+    expect(looper.getState().take?.layers[0]?.map((n) => n.midi)).toEqual([64]);
+  });
+
+  it('a late press sets the loop chord for where playback picks up', () => {
+    const { looper, host, run, chord, chords, followed, locked } = setup();
+    chord(C);
+    host.setRhythmPlaying(true);
+    looper.rec();
+    run(0.03 + 1.9); // bar 1 in C
+    chord(F);
+    run(2); // bar 2 in F
+    run(0.2); // 0.2 s into bar 3
+    looper.rec(); // rounds back to two bars: C, then F
+    expect(looper.getState().take?.chords).toEqual([
+      { at: 0, chord: C },
+      { at: BAR, chord: F },
+    ]);
+    expect(locked()).toBe(true);
+    // The second time round starts in C, even though the C change at its start was missed.
+    expect(chords.at(-1)?.chord).toEqual(C);
+    expect(followed.at(-1)).toEqual(C);
+  });
+
+  it('clear while closing on a bar line unlocks the chord buttons and silences the loop chord', () => {
+    const { looper, host, run, chord, chords, locked, phase, harp } = setup();
+    chord(C);
+    host.setRhythmPlaying(true);
+    looper.rec();
+    run(0.03 + 1);
+    chord(F);
+    run(0.5); // three quarters into bar 1
+    looper.rec(); // closes on the bar line ahead
+    expect(phase()).toBe('recording');
+    expect(locked()).toBe(true);
+    looper.clear();
+    expect(phase()).toBe('empty');
+    expect(locked()).toBe(false);
+    expect(chords.at(-1)?.chord).toBeNull();
+    const scheduled = harp.length;
+    run(4);
+    expect(harp.length).toBe(scheduled);
+    expect(chords.at(-1)?.chord).toBeNull();
+  });
+
+  it('a tempo change while closing on a bar line switches to playing on that bar line', () => {
+    const { looper, host, run, note, phase, transport } = setup();
+    host.setRhythmPlaying(true);
+    looper.rec();
+    run(0.03 + 0.5); // a quarter into bar 1
+    looper.rec(); // closes on the bar line at quarter 4
+    transport.setTempo(60); // the rest of the bar now takes twice as long
+    run(1.5); // the 120 BPM timer would have fired here
+    expect(transport.position()).toBeLessThan(BAR);
+    expect(phase()).toBe('recording');
+    note(64); // still in bar 1: recorded
+    run(3);
+    expect(transport.position()).toBeGreaterThan(BAR);
     expect(phase()).toBe('playing');
     expect(looper.getState().take?.layers[0]?.map((n) => n.midi)).toEqual([64]);
   });

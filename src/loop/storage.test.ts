@@ -54,6 +54,21 @@ describe('TakeStorage', () => {
     expect(storage.nextName()).toBe('Take 1');
   });
 
+  it('keeps entries it cannot read when saving, renaming or removing others', () => {
+    const memory = new MemoryStorage();
+    const future = { id: 'future', file: { format: 'online-omnichord-take', version: 99 } };
+    memory.setItem('online-omnichord:takes:v1', JSON.stringify([future]));
+    const storage = new TakeStorage(memory);
+    const a = storage.save(take, 'A');
+    const b = storage.save(take, 'B');
+    storage.rename(a.id, 'Verse');
+    storage.remove(b.id);
+    const stored = JSON.parse(memory.getItem('online-omnichord:takes:v1') ?? '[]') as unknown[];
+    expect(stored).toHaveLength(2);
+    expect(stored[0]).toEqual(future);
+    expect(storage.list().map((t) => t.name)).toEqual(['Verse']);
+  });
+
   it('ignores damaged data', () => {
     const memory = new MemoryStorage();
     memory.setItem('online-omnichord:takes:v1', '[{"id":"x","file":{"format":"nope"}}, 5]');

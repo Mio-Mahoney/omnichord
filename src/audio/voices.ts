@@ -171,6 +171,9 @@ function startSynthPad(
   return sources;
 }
 
+/** Silences a sound scheduled to start later, so it never plays. */
+export type Cancel = () => void;
+
 /** A plucked synth bass note for the auto accompaniment. */
 export function playBass(
   ctx: BaseAudioContext,
@@ -178,11 +181,12 @@ export function playBass(
   midi: number,
   when: number,
   length: number,
-): void {
+): Cancel {
   const frequency = midiToHz(midi);
   const env = new GainNode(ctx, { gain: 0 });
   const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 700, Q: 0.8 });
-  env.connect(filter).connect(destination);
+  env.connect(filter);
+  filter.connect(destination);
   const release = 0.05;
   const end = when + Math.max(0.08, length);
   // Levels measured to sit at the loudness of the recorded chords (RMS about 0.1).
@@ -200,6 +204,9 @@ export function playBass(
     osc.start(when);
     osc.stop(end + 0.02);
   }
+  return () => {
+    filter.disconnect();
+  };
 }
 
 const SLICE_FADE = 0.002;
@@ -216,7 +223,7 @@ export function playSlice(
   event: Extract<LoopEvent, { kind: 'slice' }>,
   when: number,
   bpm: number,
-): void {
+): Cancel {
   // Start and offset on whole frames: between frames, browsers interpolate the buffer, which
   // blurs drum transients.
   const sr = ctx.sampleRate;
@@ -238,6 +245,9 @@ export function playSlice(
   gain.gain.linearRampToValueAtTime(0, when + length + SLICE_FADE);
   source.start(when, offset);
   source.stop(when + length + SLICE_FADE + 0.005);
+  return () => {
+    gain.disconnect();
+  };
 }
 
 export function midiToHz(midi: number): number {
