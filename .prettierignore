@@ -1,0 +1,13 @@
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+samples
+public/samples
+package-lock.json
+desktop/package-lock.json
+desktop/release
+desktop/test-results
+src/audio/sampleManifest.json
+Omnichord.gif

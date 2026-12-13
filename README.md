@@ -1,9 +1,207 @@
-# An online omnichord.
+# Online Omnichord
 
-Using React, poorly.
+A browser omnichord: 27 chord buttons, a strumplate harp, a rhythm section with auto
+accompaniment and a looper with overdubs, saved takes and WAV export, played with the computer
+keyboard, the mouse or touch. It is a static site with no
+backend, and after the first visit it works fully offline (installable as an app).
 
-Play it [here](http://www.onlineomnichord.com/).
-View instructions [here](http://www.onlineomnichord.com/info).
+![The instrument with a C major 7th held and three strumplate zones playing](docs/screenshot.png)
 
-![terminal-gif](Omnichord.gif)
+This is a personal, modified copy of [arcticmatt/online-omnichord](https://github.com/arcticmatt/online-omnichord)
+(the source of onlineomnichord.com). The original code and its sound samples, recorded by the
+original author from an OM-27, have no license: keep this repository private and do not publish
+or deploy it. [Omnichord.gif](Omnichord.gif) shows the original version.
 
+See [IMPROVEMENTS.md](IMPROVEMENTS.md) for what changed and why.
+
+## Playing
+
+| Keys                               | Plays                                                                      |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| <kbd>Q</kbd> ... <kbd>O</kbd>      | major chords E♭ B♭ F C G D A E B                                           |
+| <kbd>A</kbd> ... <kbd>L</kbd>      | minor chords                                                               |
+| <kbd>Z</kbd> ... <kbd>.</kbd>      | 7th chords                                                                 |
+| two or three buttons of one column | maj7 (major + 7th), m7 (minor + 7th), dim (major + minor), aug (all three) |
+| <kbd>1</kbd> ... <kbd>=</kbd>      | the 12 strumplate zones, low to high                                       |
+| <kbd>Space</kbd>                   | rhythm start / stop                                                        |
+| <kbd>Enter</kbd>                   | loop: record, close the loop, overdub                                      |
+| <kbd>Esc</kbd>                     | stop everything                                                            |
+
+Any number of keys can be held together. Keys work by position, so the layout is the same on any
+keyboard language. The chord buttons can also be clicked or touched, and the strumplate strummed
+by dragging across it (several fingers at once on touch screens). The info page in the app
+(`Instructions & info`) explains every control.
+
+The Loop controls record a chord progression with strumplate notes and play it back while you
+play over it. With the rhythm running, loops start on a bar line and are whole bars long. Overdubs
+add strumplate layers (Undo removes the last). Takes are saved in the browser's local storage, can
+be exported and imported as JSON take files, and render to a WAV file offline with the same sound
+engine.
+
+## Requirements
+
+- Node.js 20.19+ or 22.12+ and npm (22.12+ for the desktop app).
+- Only for regenerating samples: ffmpeg with libmp3lame.
+
+## Run, build and serve
+
+```bash
+npm install
+```
+
+Development server with hot reload (http://localhost:5173):
+
+```bash
+npm run dev
+```
+
+Production build into `dist/`:
+
+```bash
+npm run build
+```
+
+Serve the build locally (http://127.0.0.1:4173):
+
+```bash
+npm run serve
+```
+
+`dist/` is a plain static folder with relative paths, so any static file server works, from the
+root or from a sub-folder, with no rewrite rules. For example:
+
+```bash
+python3 -m http.server --directory dist 8080
+```
+
+Offline support uses a service worker, which browsers only enable on `https://` or on `localhost` /
+`127.0.0.1`. Open the app once while online; when the footer shows "Works offline", every file and
+sound is cached and it keeps working without a connection.
+
+To use the build inside another wrapper (such as a local macOS app that serves a folder over a
+local HTTP server), copy the contents of `dist/` into the folder it serves.
+
+## Standalone app
+
+There are two ways to get a standalone app with its own window and Dock or taskbar icon.
+
+### Install from the browser (no build tools)
+
+Serve the build (`npm run serve`, or any server on `localhost`), open it, then:
+
+- Chrome or Edge (macOS, Windows, Linux): the install icon in the address bar, or the menu's
+  "Cast, save, and share" > "Install page as app".
+- Safari 17+ on macOS: File > Add to Dock.
+- iPhone and iPad: Share > Add to Home Screen.
+
+The installed app runs from its offline cache, so the server is no longer needed afterwards. When it
+is opened while the server is running a newer build, the footer offers to reload into it.
+
+### Desktop app (Electron)
+
+`desktop/` wraps the same web build in an Electron app: a native `.app` (macOS), installer (Windows)
+or AppImage (Linux) that needs no server and no browser. It runs the same engine as Chrome, the one
+the test suite covers. The tradeoff is size: about 270 MB installed, since it bundles Chromium.
+
+Requires Node.js 22.12+ and `npm install` in the repository root (the desktop build runs the web
+build first). Build it on the platform you want it for:
+
+```bash
+cd desktop
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run dist
+```
+
+`npm run dist` builds the web app and writes the installer to `desktop/release/`: a `.dmg` on macOS,
+an `.exe` installer on Windows, an AppImage on Linux. On macOS, open the `.dmg` and drag Online
+Omnichord to Applications. Other commands in `desktop/`:
+
+```bash
+npm start          # build the web app and run it in Electron without packaging
+npm run pack       # unpacked app only, faster (desktop/release/mac*/Online Omnichord.app on macOS)
+```
+
+The macOS build is ad-hoc signed, which is enough to run it on the Mac that built it. Copying it to
+another Mac makes Gatekeeper block it until you allow it with Open Anyway in System Settings >
+Privacy & Security. Distributing it properly needs an Apple Developer ID certificate and
+notarization. The build targets the Mac's own processor; add `-- --universal` to `npm run dist` for
+one app that runs on both Apple silicon and Intel Macs (twice the size).
+
+How it works: `desktop/main.js` serves `dist/` from inside the app over a private `app://` scheme,
+so no port is opened and no service worker is needed. Links to other sites open in the default
+browser, and the app makes no network requests. `desktop/electron-builder.config.mjs` holds the
+packaging settings; the app version comes from the root `package.json`.
+
+## Checks
+
+```bash
+npm run lint        # ESLint and Prettier
+npm run typecheck   # TypeScript
+npm test            # unit tests (Vitest)
+```
+
+End-to-end tests build nothing themselves: run `npm run build` first. They start `npm run serve` and
+drive the app in a real browser. Install the browser once with `npx playwright install chromium`
+(or set `PW_CHROMIUM_PATH` to an existing Chromium).
+
+```bash
+npm run test:e2e        # Chromium
+npm run test:e2e:all    # Chromium, Firefox and WebKit (Safari's engine); run `npx playwright install` first
+```
+
+The desktop app has its own tests. They launch Electron on `dist/` (run `npm run build` and
+`npm install` in `desktop/` first); on Linux without a display, prefix the command with `xvfb-run -a`.
+Set `DESKTOP_APP` to the executable of a packaged build to test that build instead.
+
+```bash
+npm run test:desktop
+```
+
+## Samples
+
+The original recordings (Ogg Vorbis) are kept as masters in `samples/masters/`. The files the app
+ships in `public/samples/` and the metadata in `src/audio/sampleManifest.json` are generated from
+them; do not edit those by hand. To regenerate:
+
+```bash
+npm run samples
+```
+
+The script converts to MP3 (decoded by Chrome, Firefox and Safari alike), mono (the masters are
+mono content), keeps one recording per strumplate note, checks the pitch of every harp recording
+against the expected chord tones, and finds the drum onsets used for tempo changes. App icons are
+rendered from `public/icons/icon.svg` with `npm run icons`, including the desktop app icon
+(`desktop/build/icon.png`).
+
+## Project layout
+
+```
+src/
+  music/theory.ts          chords, button combinations, strumplate notes
+  input/keymap.ts          keyboard layout (physical key codes)
+  instrument/Instrument.ts state machine: held inputs -> chord, harp notes, rhythm (no audio)
+  instrument/settings.ts   settings persistence
+  loop/Looper.ts           the looper: record, play, overdub, undo (no audio)
+  loop/take.ts             take model, closing a pass into a loop, take files
+  loop/storage.ts          working take and saved takes in local storage
+  audio/loader.ts          fetch, decode, calibrate and prepare all samples once
+  audio/engine.ts          live Web Audio engine: the sound graph on the shared transport
+  audio/graph.ts           buses, chord pad, harp voices, rhythm voices (live or offline)
+  audio/transport.ts       shared lookahead clock that the rhythm and the loop schedule on
+  audio/rhythmTrack.ts     rhythm patterns as a transport track
+  audio/padTimeline.ts     chord pad changes scheduled ahead in time
+  audio/rhythm.ts          rhythm slices and auto accompaniment patterns
+  audio/render.ts          offline rendering of a take; audio/wav.ts encodes it
+  audio/voices.ts          chord, bass and drum-slice voices
+  audio/dsp.ts             decoder delay measurement, seamless loops
+  ui/                      React components
+e2e/                       Playwright tests
+desktop/                   Electron desktop app (main.js, packaging config, its own tests)
+scripts/                   sample and icon generation
+```
