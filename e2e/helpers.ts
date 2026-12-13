@@ -17,6 +17,7 @@ interface OmnichordHandle {
       /** Audio clock time of each strumplate note, in step with harpNotes. */
       harpTimes: number[];
       padChords: string[];
+      bassNotes: number[];
       rhythmEvents: number;
       decoderDelay: number | null;
     };

@@ -6,12 +6,12 @@
 //
 // Every method takes the audio-clock time it applies at, so events can be scheduled ahead.
 
-import { ROOT_PITCH_CLASS, chordName, type Chord } from '../music/theory';
+import { chordName, soundingPitchClass, type Chord } from '../music/theory';
 import type { Part } from '../instrument/Instrument';
 import type { SampleBank } from './loader';
 import { PadTimeline } from './padTimeline';
 import { bassNote, type LoopEvent } from './rhythm';
-import { playBass, playSlice, startChordVoice, type Voice } from './voices';
+import { harpSample, playBass, playSlice, startChordVoice, type Voice } from './voices';
 
 interface HarpVoice {
   readonly midi: number;
@@ -32,12 +32,14 @@ const STAB_OFFSET = 1.3; // seconds into a chord loop: past any onset, in the st
 const DIAGNOSTICS_LIMIT = 256;
 
 export interface Diagnostics {
-  /** MIDI notes of the latest strumplate voices, in the order they were scheduled. */
+  /** MIDI notes of the latest strumplate voices as they sound (transposed), in scheduled order. */
   harpNotes: number[];
   /** Start time (audio clock) of each entry in `harpNotes`. */
   harpTimes: number[];
-  /** Names of the latest pad chords started. */
+  /** Names of the latest pad chords started, as they sound (transposed). */
   padChords: string[];
+  /** MIDI notes of the latest auto bass notes. */
+  bassNotes: number[];
   rhythmEvents: number;
   decoderDelay: number | null;
 }
@@ -58,6 +60,7 @@ export class SoundGraph {
     harpNotes: [],
     harpTimes: [],
     padChords: [],
+    bassNotes: [],
     rhythmEvents: 0,
     decoderDelay: null,
   };
@@ -66,6 +69,7 @@ export class SoundGraph {
   private harpVoices: HarpVoice[] = [];
   private readonly pad: PadTimeline<Voice>;
   sustain = 0.7;
+  private transposeBy = 0;
 
   constructor(ctx: BaseAudioContext, bank: SampleBank | null = null) {
     this.ctx = ctx;
@@ -91,8 +95,12 @@ export class SoundGraph {
       start: (chord, when) => {
         const bank = this.bank;
         if (!bank) return { stop: () => undefined };
-        log(this.diagnostics.padChords, chordName(chord));
-        return startChordVoice(this.ctx, bank, chord, this.buses.chord, { when, attack: PAD_ATTACK });
+        log(this.diagnostics.padChords, chordName(chord, this.transposeBy));
+        return startChordVoice(this.ctx, bank, chord, this.buses.chord, {
+          when,
+          attack: PAD_ATTACK,
+          transpose: this.transposeBy,
+        });
       },
       stop: (voice, when) => {
         voice.stop(when, PAD_RELEASE);
@@ -119,6 +127,21 @@ export class SoundGraph {
     this.buses[part].gain.value = volumeGain(value);
   }
 
+  /** Semitones every pitched sound is shifted by. */
+  get transpose(): number {
+    return this.transposeBy;
+  }
+
+  /**
+   * Shifts chords, strumplate and bass by `semitones` from `when` on. A sounding pad changes key at
+   * once; strumplate notes already ringing keep their pitch, as a string would.
+   */
+  setTranspose(semitones: number, when: number): void {
+    if (semitones === this.transposeBy) return;
+    this.transposeBy = semitones;
+    this.pad.restart(when);
+  }
+
   // ---- Chord pad --------------------------------------------------------------------------------
 
   /** The chord from `when` on: the pad plays it unless muted, and accompaniment follows it. */
@@ -138,13 +161,16 @@ export class SoundGraph {
 
   // ---- Strumplate -------------------------------------------------------------------------------
 
+  /** Plucks the string for `midi` (an untransposed strumplate note); it sounds transposed. */
   playHarpNote(midi: number, when: number): void {
-    const buffer = this.bank?.harp.get(midi);
-    if (!buffer) return;
+    const sounding = midi + this.transposeBy;
+    const sample = this.bank ? harpSample(this.bank, sounding) : null;
+    if (!sample) return;
+    const { buffer, rate } = sample;
     const now = this.ctx.currentTime;
     this.harpVoices = this.harpVoices.filter((v) => v.end > now);
     const tau = harpDecay(this.sustain);
-    let end = when + buffer.duration;
+    let end = when + buffer.duration / rate;
     if (tau !== null) end = Math.min(end, when + HARP_DECAY_DELAY + tau * 7);
 
     // A string plucked again cuts its previous sound, like on the instrument. Usually the earlier
@@ -162,7 +188,7 @@ export class SoundGraph {
     }
 
     const gain = new GainNode(this.ctx, { gain: 1 });
-    const source = new AudioBufferSourceNode(this.ctx, { buffer });
+    const source = new AudioBufferSourceNode(this.ctx, { buffer, playbackRate: rate });
     source.connect(gain).connect(this.buses.harp);
     if (tau !== null) gain.gain.setTargetAtTime(0, when + HARP_DECAY_DELAY, tau);
     source.start(when);
@@ -170,7 +196,7 @@ export class SoundGraph {
     const voice: HarpVoice = { midi, source, gain, start: when, tau, end };
     this.harpVoices.push(voice);
     if (cutAt !== null) this.fadeHarpVoice(voice, cutAt, HARP_CHOKE);
-    log(this.diagnostics.harpNotes, midi);
+    log(this.diagnostics.harpNotes, sounding);
     log(this.diagnostics.harpTimes, when);
   }
 
@@ -205,7 +231,8 @@ export class SoundGraph {
       case 'bass': {
         const chord = this.chordAt(when);
         if (!chord) return;
-        const midi = bassNote(ROOT_PITCH_CLASS[chord.root], event.degree);
+        const midi = bassNote(soundingPitchClass(chord.root, this.transposeBy), event.degree);
+        log(this.diagnostics.bassNotes, midi);
         playBass(this.ctx, this.buses.chord, midi, when, event.length * quarter);
         return;
       }
@@ -217,6 +244,7 @@ export class SoundGraph {
           offset: STAB_OFFSET,
           attack: 0.006,
           highpass: 180,
+          transpose: this.transposeBy,
         });
         voice.stop(when + event.length * quarter, 0.05);
         return;

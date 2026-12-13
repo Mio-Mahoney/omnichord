@@ -19,6 +19,7 @@ describe('settings', () => {
       ...DEFAULT_SETTINGS,
       tempo: 140,
       memory: false,
+      transpose: -3,
       volumes: { chord: 0.1, harp: 0.2, rhythm: 0.3 },
     };
     saveSettings(settings, storage);
@@ -30,6 +31,8 @@ describe('settings', () => {
     expect(parseSettings({ tempo: 9999, sustain: -1, rhythmIndex: 42, memory: 'yes' })).toEqual(
       DEFAULT_SETTINGS,
     );
+    for (const transpose of [7, -7, 1.5, '2', null])
+      expect(parseSettings({ transpose })).toEqual(DEFAULT_SETTINGS);
     const storage = new MemoryStorage() as unknown as Storage;
     storage.setItem('online-omnichord:settings:v1', '{not json');
     expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);

@@ -19,6 +19,8 @@ export interface RenderOptions {
   readonly rhythm: { readonly index: number; readonly accompaniment: boolean } | null;
   readonly volumes: Readonly<Record<Part, number>>;
   readonly sustain: number;
+  /** Semitones to shift every pitched sound by. */
+  readonly transpose: number;
   /** For a take without chord changes: the chord to hold (what is sounding live). */
   readonly chord: Chord | null;
   readonly sampleRate: number;
@@ -43,6 +45,7 @@ export async function renderTake(opts: RenderOptions): Promise<Float32Array> {
   const graph = new SoundGraph(ctx, opts.bank);
   for (const part of ['chord', 'harp', 'rhythm'] as const) graph.setVolumeNow(part, opts.volumes[part]);
   graph.sustain = opts.sustain;
+  graph.setTranspose(opts.transpose, 0);
 
   const timeAt = (q: number) => (q * 60) / tempo;
   const events: TrackEvent[] = [];

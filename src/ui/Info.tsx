@@ -72,6 +72,11 @@ export function Info() {
             <b>Volume</b> for chord, harp and rhythm, each on its own.
           </li>
           <li>
+            <b>Transpose.</b> Shifts chords, strumplate and auto bass up or down by up to six semitones, so
+            the nine chord columns reach every key (D♭, A♭, F♯ and the rest). The column names and the display
+            show the key you hear. A loop plays in the current transpose.
+          </li>
+          <li>
             <b>Sustain.</b> How long strumplate notes ring, from a short pluck to the full natural decay.
           </li>
           <li>

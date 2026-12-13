@@ -6,7 +6,7 @@ import type { Services } from './context';
 
 const SAMPLE_RATE = 44100;
 
-/** Renders a take as it plays now (current tempo, rhythm, volumes and sustain) to a WAV file. */
+/** Renders a take as it plays now (current tempo, rhythm, volumes, sustain, transpose) to a WAV file. */
 export async function takeToWav(
   { engine, instrument }: Services,
   take: Take,
@@ -15,7 +15,7 @@ export async function takeToWav(
   const bank = engine.samples;
   if (!bank) throw new Error('The sounds are still loading.');
   const { settings, soundingChord } = instrument.getState();
-  const { volumes, sustain } = engine.mixSettings();
+  const { volumes, sustain, transpose } = engine.mixSettings();
   return renderTakeToWav({
     bank,
     take,
@@ -25,6 +25,7 @@ export async function takeToWav(
     rhythm: take.bar === null ? null : { index: settings.rhythmIndex, accompaniment: settings.accompaniment },
     volumes,
     sustain,
+    transpose,
     chord: soundingChord,
     sampleRate: SAMPLE_RATE,
   });

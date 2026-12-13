@@ -130,6 +130,10 @@ export class WebAudioEngine implements SoundEngine {
     this.graph.sustain = value;
   }
 
+  setTranspose(semitones: number): void {
+    this.graph.setTranspose(semitones, this.now());
+  }
+
   setRhythmPlaying(playing: boolean): void {
     if (this.rhythmPlaying === playing) return;
     this.rhythmPlaying = playing;
@@ -176,8 +180,8 @@ export class WebAudioEngine implements SoundEngine {
   }
 
   /** Current settings, for rendering a take with the same sound. */
-  mixSettings(): { volumes: Readonly<Record<Part, number>>; sustain: number } {
-    return { volumes: { ...this.volumes }, sustain: this.graph.sustain };
+  mixSettings(): { volumes: Readonly<Record<Part, number>>; sustain: number; transpose: number } {
+    return { volumes: { ...this.volumes }, sustain: this.graph.sustain, transpose: this.graph.transpose };
   }
 
   // ---- Internals --------------------------------------------------------------------------------

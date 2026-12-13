@@ -105,24 +105,34 @@ const QUALITY_SUFFIX: Readonly<Record<Quality, string>> = {
   augmented: 'aug',
 };
 
-const DISPLAY_ROOT: Readonly<Record<Root, string>> = {
-  Eb: 'E♭',
-  Bb: 'B♭',
-  F: 'F',
-  C: 'C',
-  G: 'G',
-  D: 'D',
-  A: 'A',
-  E: 'E',
-  B: 'B',
-};
+/** Names of the 12 keys, spelled as players usually name the chords. */
+const KEY_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'] as const;
 
-export function displayRoot(root: Root): string {
-  return DISPLAY_ROOT[root];
+/** Wraps any semitone count to a pitch class, 0..11. */
+export function pitchClass(semitones: number): number {
+  return ((semitones % 12) + 12) % 12;
 }
 
-export function chordName(chord: Chord): string {
-  return `${DISPLAY_ROOT[chord.root]}${QUALITY_SUFFIX[chord.quality]}`;
+/** The pitch class a button root sounds at, `transpose` semitones away. */
+export function soundingPitchClass(root: Root, transpose = 0): number {
+  return pitchClass(ROOT_PITCH_CLASS[root] + transpose);
+}
+
+/** The key a button root sounds in, e.g. "E♭", or "E" when transposed up a semitone. */
+export function displayRoot(root: Root, transpose = 0): string {
+  return KEY_NAMES[soundingPitchClass(root, transpose)] ?? '?';
+}
+
+/** A transpose amount for display: "0", "+2", "−3" (with a real minus sign). */
+export function formatTranspose(semitones: number): string {
+  if (semitones > 0) return `+${semitones}`;
+  if (semitones < 0) return `−${-semitones}`;
+  return '0';
+}
+
+/** The chord as it sounds, e.g. "B♭m7", or "Bm7" when transposed up a semitone. */
+export function chordName(chord: Chord, transpose = 0): string {
+  return `${displayRoot(chord.root, transpose)}${QUALITY_SUFFIX[chord.quality]}`;
 }
 
 export function chordEquals(a: Chord | null, b: Chord | null): boolean {

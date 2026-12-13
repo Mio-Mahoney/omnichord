@@ -2,7 +2,7 @@
 // so older or hand-edited data can never break the instrument.
 
 import { RHYTHMS } from '../audio/rhythm';
-import { DEFAULT_SETTINGS, TEMPO_RANGE, type Settings } from './Instrument';
+import { DEFAULT_SETTINGS, TEMPO_RANGE, TRANSPOSE_RANGE, type Settings } from './Instrument';
 
 const KEY = 'online-omnichord:settings:v1';
 
@@ -51,6 +51,12 @@ export function parseSettings(value: unknown): Settings {
         : d.tempo,
     accompaniment: typeof v.accompaniment === 'boolean' ? v.accompaniment : d.accompaniment,
     syncStart: typeof v.syncStart === 'boolean' ? v.syncStart : d.syncStart,
+    transpose:
+      Number.isInteger(v.transpose) &&
+      (v.transpose as number) >= TRANSPOSE_RANGE.min &&
+      (v.transpose as number) <= TRANSPOSE_RANGE.max
+        ? (v.transpose as number)
+        : d.transpose,
   };
 }
 

@@ -1,7 +1,14 @@
 // Building blocks for sounds: chord pads (sampled, layered for combination chords), bass notes and
 // envelopes. All functions take a BaseAudioContext so they also work with an OfflineAudioContext.
 
-import { ROOT_PITCH_CLASS, ROOTS, type Chord, type Quality } from '../music/theory';
+import {
+  ROOT_PITCH_CLASS,
+  ROOTS,
+  pitchClass,
+  soundingPitchClass,
+  type Chord,
+  type Quality,
+} from '../music/theory';
 import type { SampleBank } from './loader';
 import { slicePlayTime, type LoopEvent } from './rhythm';
 
@@ -20,10 +27,11 @@ const SAMPLE_ROOT = new Map<number, string>(ROOTS.map((r) => [ROOT_PITCH_CLASS[r
 
 /**
  * The recorded chord loop for a pitch class and kind. Pitch classes without a recording (C#, F#,
- * G#) use the recording a semitone below, played a semitone higher.
+ * G#) use the recording a semitone below, played a semitone higher. Transposing therefore plays the
+ * instrument's own recording of the new key whenever there is one.
  */
-export function chordSample(bank: SampleBank, pitchClass: number, kind: SampleKind) {
-  const pc = ((pitchClass % 12) + 12) % 12;
+export function chordSample(bank: SampleBank, semitones: number, kind: SampleKind) {
+  const pc = pitchClass(semitones);
   for (const shift of [0, 1]) {
     const root = SAMPLE_ROOT.get((pc - shift + 12) % 12);
     const buffer = root ? bank.chords.get(`${root}${kind}`) : undefined;
@@ -74,6 +82,8 @@ export interface ChordVoiceOptions {
   readonly attack: number;
   /** Removes the bass, for chord stabs played over the accompaniment bass. */
   readonly highpass?: number;
+  /** Semitones to shift the chord by (the transpose setting). */
+  readonly transpose?: number;
 }
 
 export function startChordVoice(
@@ -95,7 +105,7 @@ export function startChordVoice(
   }
   tail.connect(destination);
 
-  const pc = ROOT_PITCH_CLASS[chord.root];
+  const pc = soundingPitchClass(chord.root, opts.transpose);
   const sources: AudioScheduledSourceNode[] = [];
   for (const layer of LAYERS[chord.quality](pc)) {
     const { buffer, rate } = chordSample(bank, layer.pitchClass, layer.kind);
@@ -169,6 +179,32 @@ function startSynthPad(
     }
   }
   return sources;
+}
+
+/** The lowest and highest strumplate notes recorded. */
+function harpRange(bank: SampleBank): { low: number; high: number } | null {
+  let low = Infinity;
+  let high = -Infinity;
+  for (const midi of bank.harp.keys()) {
+    low = Math.min(low, midi);
+    high = Math.max(high, midi);
+  }
+  return low <= high ? { low, high } : null;
+}
+
+/**
+ * The strumplate recording for a MIDI note and the playback rate that tunes it. Notes inside the
+ * recorded range play their own recording; a transposed note beyond either end replays the nearest
+ * recorded note, shifted by at most the transpose amount.
+ */
+export function harpSample(bank: SampleBank, midi: number): { buffer: AudioBuffer; rate: number } | null {
+  const exact = bank.harp.get(midi);
+  if (exact) return { buffer: exact, rate: 1 };
+  const range = harpRange(bank);
+  if (!range) return null;
+  const nearest = Math.min(range.high, Math.max(range.low, midi));
+  const buffer = bank.harp.get(nearest);
+  return buffer ? { buffer, rate: 2 ** ((midi - nearest) / 12) } : null;
 }
 
 /** A plucked synth bass note for the auto accompaniment. */

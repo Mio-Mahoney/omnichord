@@ -1,10 +1,11 @@
 import { useId, type ReactNode } from 'react';
 import { RHYTHMS } from '../audio/rhythm';
-import { TEMPO_RANGE, type Part } from '../instrument/Instrument';
+import { TEMPO_RANGE, TRANSPOSE_RANGE, type Part } from '../instrument/Instrument';
+import { formatTranspose } from '../music/theory';
 import { LoopControls } from './LoopControls';
 import { useInstrumentState, useServices } from './context';
 
-/** The left-hand panel: memory, volumes, sustain and the rhythm section. */
+/** The left-hand panel: memory, volumes, transpose, sustain and the rhythm section. */
 export function Controls() {
   const { instrument } = useServices();
   const { settings, rhythmPlaying } = useInstrumentState();
@@ -33,6 +34,17 @@ export function Controls() {
           }}
         />
         {volume('chord', 'Volume')}
+        <Slider
+          label="Transpose"
+          min={TRANSPOSE_RANGE.min}
+          max={TRANSPOSE_RANGE.max}
+          step={1}
+          value={settings.transpose}
+          display={formatTranspose(settings.transpose)}
+          onChange={(v) => {
+            instrument.setTranspose(v);
+          }}
+        />
       </Group>
 
       <Group title="Harp">

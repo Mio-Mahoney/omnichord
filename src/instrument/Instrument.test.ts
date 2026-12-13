@@ -13,6 +13,7 @@ class FakeEngine implements SoundEngine {
   notes: number[] = [];
   silenced = 0;
   rhythm: boolean[] = [];
+  transposes: number[] = [];
   setChord(chord: Chord | null) {
     this.chords.push(chord);
   }
@@ -24,6 +25,9 @@ class FakeEngine implements SoundEngine {
   }
   setVolume() {}
   setSustain() {}
+  setTranspose(semitones: number) {
+    this.transposes.push(semitones);
+  }
   setRhythmPlaying(playing: boolean) {
     this.rhythm.push(playing);
   }
@@ -235,6 +239,32 @@ describe('rhythm and stop', () => {
     instrument.setVolume('harp', 2);
     expect(instrument.getState().settings.tempo).toBe(200);
     expect(instrument.getState().settings.volumes.harp).toBe(1);
+  });
+});
+
+describe('transpose', () => {
+  it('applies the saved transpose on start and clamps new values to a tritone either way', () => {
+    const { engine, instrument } = setup({ transpose: -2 });
+    expect(engine.transposes).toEqual([-2]);
+    instrument.setTranspose(9);
+    instrument.setTranspose(-7.4);
+    instrument.setTranspose(1.6);
+    expect(engine.transposes).toEqual([-2, 6, -6, 2]);
+    expect(instrument.getState().settings.transpose).toBe(2);
+  });
+
+  it('leaves chords and strumplate notes untransposed: the engine shifts what it plays', () => {
+    const { engine, instrument } = setup({ transpose: 1 });
+    instrument.pressChordButton(cMaj, 'k:KeyR');
+    for (let zone = 0; zone < 12; zone++) instrument.pressZone(zone, `z${zone}`);
+    expect(engine.chord).toEqual({ root: 'C', quality: 'major' });
+    expect(engine.notes).toEqual(C_MAJOR);
+  });
+
+  it('does not touch the engine when the value does not change', () => {
+    const { engine, instrument } = setup();
+    instrument.setTranspose(0);
+    expect(engine.transposes).toEqual([0]);
   });
 });
 
