@@ -5,11 +5,13 @@ import { Display } from './Display';
 import { Strumplate } from './Strumplate';
 import { stopAll, usePwaState, useServices } from './context';
 import { useKeyboard } from './useKeyboard';
+import { useTrackpad } from './useTrackpad';
 
 export function Omnichord() {
   const services = useServices();
   const pwa = usePwaState();
   useKeyboard();
+  useTrackpad();
 
   return (
     <main className="page">
@@ -40,7 +42,8 @@ export function Omnichord() {
       <footer className="footer">
         <span className="hint">
           Chords <kbd>Q</kbd>-<kbd>O</kbd> <kbd>A</kbd>-<kbd>L</kbd> <kbd>Z</kbd>-<kbd>.</kbd> · Strum{' '}
-          <kbd>1</kbd>-<kbd>=</kbd> · Rhythm <kbd>Space</kbd> · Loop <kbd>Enter</kbd>
+          <kbd>1</kbd>-<kbd>=</kbd> · Rhythm <kbd>Space</kbd> · Loop <kbd>Enter</kbd> · Vibrato and tone:
+          two-finger scroll
         </span>
         {pwa.updateAvailable ? (
           <button type="button" className="link-button" onClick={reloadWithUpdate}>

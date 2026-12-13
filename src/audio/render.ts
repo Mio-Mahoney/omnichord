@@ -6,19 +6,29 @@ import type { Part } from '../instrument/Instrument';
 import { visitTakeEvents, type Take } from '../loop/take';
 import { SoundGraph } from './graph';
 import type { SampleBank } from './loader';
+import type { ChordVoiceId, HarpVoiceId } from './synthVoices';
 import { RhythmTrack, rhythmPattern } from './rhythmTrack';
 import type { TrackEvent } from './transport';
 import { audibleEnd, encodeWav } from './wav';
 
-export interface RenderOptions {
+/** The sound settings a render takes over from live play. */
+export interface MixSettings {
+  readonly volumes: Readonly<Record<Part, number>>;
+  readonly sustain: number;
+  readonly vibrato: number;
+  readonly vibratoSpeed: number;
+  readonly tone: number;
+  readonly chordVoice: ChordVoiceId;
+  readonly harpVoice: HarpVoiceId;
+}
+
+export interface RenderOptions extends MixSettings {
   readonly bank: SampleBank;
   readonly take: Take;
   readonly repeats: number;
   readonly tempo: number;
   /** The rhythm to play along, or null for none. */
   readonly rhythm: { readonly index: number; readonly accompaniment: boolean } | null;
-  readonly volumes: Readonly<Record<Part, number>>;
-  readonly sustain: number;
   /** For a take without chord changes: the chord to hold (what is sounding live). */
   readonly chord: Chord | null;
   readonly sampleRate: number;
@@ -43,6 +53,9 @@ export async function renderTake(opts: RenderOptions): Promise<Float32Array> {
   const graph = new SoundGraph(ctx, opts.bank);
   for (const part of ['chord', 'harp', 'rhythm'] as const) graph.setVolumeNow(part, opts.volumes[part]);
   graph.sustain = opts.sustain;
+  graph.setExpressionNow(opts);
+  graph.setChordVoice(opts.chordVoice, 0);
+  graph.setHarpVoice(opts.harpVoice);
 
   const timeAt = (q: number) => (q * 60) / tempo;
   const events: TrackEvent[] = [];

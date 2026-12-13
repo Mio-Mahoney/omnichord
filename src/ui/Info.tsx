@@ -75,6 +75,17 @@ export function Info() {
             <b>Sustain.</b> How long strumplate notes ring, from a short pluck to the full natural decay.
           </li>
           <li>
+            <b>Voice.</b> The chord and the strumplate each play the recorded Omnichord or a synthesized
+            voice: Organ, Strings or Reed for chords; Music box, Pluck or Bell for the strumplate.
+          </li>
+          <li>
+            <b>Expression.</b> Vibrato adds a pitch wobble to chords and strumplate (Speed sets how fast);
+            Tone darkens or brightens everything, with the middle as recorded. With <b>Trackpad</b> on,
+            two-finger scrolling over the instrument plays these live while you play: up and down for vibrato,
+            left and right for tone. Scrolling over the controls panel still scrolls it; turn Trackpad off if
+            you want scrolling everywhere.
+          </li>
+          <li>
             <b>Rhythm.</b> Six patterns (rock, waltz, slow rock, latin, foxtrot, swing). <kbd>Space</kbd> or
             the Start button starts and stops it. Tempo changes the speed without changing the pitch of the
             drums.
