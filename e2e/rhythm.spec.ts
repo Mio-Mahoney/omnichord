@@ -86,3 +86,49 @@ test('Space still activates a control reached with Tab', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Waltz' })).toHaveAttribute('aria-checked', 'true');
   expect(await page.evaluate(() => window.__omnichord.instrument.getState().rhythmPlaying)).toBe(false);
 });
+
+test('stopping the rhythm cancels drums already scheduled ahead', async ({ page }) => {
+  // Tap the output: whatever connects to the destination also feeds an analyser.
+  await page.addInitScript(() => {
+    // Wrapping the original method; it is called with the right `this` below.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => unknown;
+    const analysers = new WeakMap<BaseAudioContext, AnalyserNode>();
+    AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
+      const target = args[0];
+      if (target instanceof AudioDestinationNode) {
+        let analyser = analysers.get(this.context);
+        if (!analyser) {
+          analyser = new AnalyserNode(this.context, { fftSize: 2048 });
+          analysers.set(this.context, analyser);
+          (window as unknown as { __analyser: AnalyserNode }).__analyser = analyser;
+        }
+        connect.call(this, analyser);
+      }
+      return connect.apply(this, args);
+    } as typeof AudioNode.prototype.connect;
+  });
+  await openInstrument(page);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect.poll(() => events(page)).toBeGreaterThan(4);
+  // Schedule far ahead, as in a background tab, then stop.
+  await page.evaluate(() => {
+    (window.__omnichord.engine.transport as unknown as { lookahead: number }).lookahead = 1.5;
+  });
+  await page.waitForTimeout(100);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.waitForTimeout(350); // the last hits ring out
+  const peak = await page.evaluate(async () => {
+    const analyser = (window as unknown as { __analyser: AnalyserNode }).__analyser;
+    const data = new Float32Array(analyser.fftSize);
+    let max = 0;
+    const end = performance.now() + 1000;
+    while (performance.now() < end) {
+      analyser.getFloatTimeDomainData(data);
+      for (const x of data) max = Math.max(max, Math.abs(x));
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    return max;
+  });
+  expect(peak).toBeLessThan(0.01);
+});

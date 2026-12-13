@@ -215,18 +215,25 @@ export function parseChordCode(code: string): Chord | null {
   return quality ? { root, quality } : null;
 }
 
+/** Positions are stored to a millionth of a quarter note. */
+const FILE_SCALE = 1e6;
+const FILE_RESOLUTION = 1 / FILE_SCALE;
+
 export function takeToFile(take: Take, name: string, savedAt: Date = new Date()): TakeFile {
-  const round = (x: number) => Math.round(x * 1e6) / 1e6;
+  const round = (x: number) => Math.round(x * FILE_SCALE) / FILE_SCALE;
+  const length = round(take.length);
+  // An event just before the end must not round up onto it: positions are strictly inside the loop.
+  const position = (at: number) => Math.min(round(at), round(length - FILE_RESOLUTION));
   return {
     format: TAKE_FORMAT,
     version: TAKE_VERSION,
     name,
     savedAt: savedAt.toISOString(),
-    length: round(take.length),
+    length,
     bar: take.bar,
     rhythm: take.rhythm,
-    chords: take.chords.map((c) => [round(c.at), c.chord ? chordCode(c.chord) : null] as const),
-    layers: take.layers.map((layer) => layer.map((n) => [round(n.at), n.midi] as const)),
+    chords: take.chords.map((c) => [position(c.at), c.chord ? chordCode(c.chord) : null] as const),
+    layers: take.layers.map((layer) => layer.map((n) => [position(n.at), n.midi] as const)),
   };
 }
 
@@ -252,14 +259,16 @@ export function parseTakeFile(data: unknown): { take: Take; name: string; savedA
   }
 
   if (!Array.isArray(chords) || !Array.isArray(layers)) return null;
-  const inLoop = (at: unknown): at is number => isFiniteNumber(at) && at >= 0 && at < length;
+  // Files written before positions were kept clear of the end can hold an event at `length` itself.
+  const inLoop = (at: unknown): at is number => isFiniteNumber(at) && at >= 0 && at <= length;
+  const clamp = (at: number) => Math.min(at, length - FILE_RESOLUTION);
   const chordEvents: ChordEvent[] = [];
   for (const c of chords as unknown[]) {
     if (!Array.isArray(c) || c.length !== 2 || !inLoop(c[0])) return null;
     const code: unknown = c[1];
     const chord = code === null ? null : typeof code === 'string' ? parseChordCode(code) : undefined;
     if (chord === undefined || (code !== null && chord === null)) return null;
-    chordEvents.push({ at: c[0], chord });
+    chordEvents.push({ at: clamp(c[0]), chord });
   }
   chordEvents.sort((a, b) => a.at - b.at);
   if (chordEvents.length > 0 && chordEvents[0]?.at !== 0) return null;
@@ -272,7 +281,7 @@ export function parseTakeFile(data: unknown): { take: Take; name: string; savedA
       if (!Array.isArray(n) || n.length !== 2 || !inLoop(n[0]) || !Number.isInteger(n[1])) return null;
       const midi = n[1] as number;
       if (midi < 0 || midi > 127) return null;
-      notes.push({ at: n[0], midi });
+      notes.push({ at: clamp(n[0]), midi });
     }
     noteLayers.push(notes.sort((a, b) => a.at - b.at));
   }
