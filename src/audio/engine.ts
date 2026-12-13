@@ -9,6 +9,8 @@ import type { Part, SoundEngine } from '../instrument/Instrument';
 import { SoundGraph, type Diagnostics } from './graph';
 import { loadSamples, type SampleBank } from './loader';
 import { RhythmTrack, rhythmPattern, type Pattern } from './rhythmTrack';
+import type { ChordVoiceId, HarpVoiceId } from './synthVoices';
+import type { MixSettings } from './render';
 import { taskClock } from './taskClock';
 import { Transport } from './transport';
 
@@ -38,6 +40,13 @@ export class WebAudioEngine implements SoundEngine {
   private accompaniment = true;
   private patternIndex = 0;
   private readonly volumes: Record<Part, number> = { chord: 0.8, harp: 0.85, rhythm: 0.7 };
+  private readonly sound = {
+    vibrato: 0,
+    vibratoSpeed: 0.5,
+    tone: 0.5,
+    chordVoice: 'omnichord' as ChordVoiceId,
+    harpVoice: 'omnichord' as HarpVoiceId,
+  };
   private readonly rhythmStartListeners = new Set<(start: number, bar: number) => void>();
 
   constructor() {
@@ -130,6 +139,31 @@ export class WebAudioEngine implements SoundEngine {
     this.graph.sustain = value;
   }
 
+  setVibrato(depth: number): void {
+    this.sound.vibrato = depth;
+    this.graph.setVibrato(depth, this.now());
+  }
+
+  setVibratoSpeed(speed: number): void {
+    this.sound.vibratoSpeed = speed;
+    this.graph.setVibratoSpeed(speed, this.now());
+  }
+
+  setTone(tone: number): void {
+    this.sound.tone = tone;
+    this.graph.setTone(tone, this.now());
+  }
+
+  setChordVoice(voice: ChordVoiceId): void {
+    this.sound.chordVoice = voice;
+    this.graph.setChordVoice(voice, this.now());
+  }
+
+  setHarpVoice(voice: HarpVoiceId): void {
+    this.sound.harpVoice = voice;
+    this.graph.setHarpVoice(voice);
+  }
+
   setRhythmPlaying(playing: boolean): void {
     if (this.rhythmPlaying === playing) return;
     this.rhythmPlaying = playing;
@@ -176,8 +210,8 @@ export class WebAudioEngine implements SoundEngine {
   }
 
   /** Current settings, for rendering a take with the same sound. */
-  mixSettings(): { volumes: Readonly<Record<Part, number>>; sustain: number } {
-    return { volumes: { ...this.volumes }, sustain: this.graph.sustain };
+  mixSettings(): MixSettings {
+    return { volumes: { ...this.volumes }, sustain: this.graph.sustain, ...this.sound };
   }
 
   // ---- Internals --------------------------------------------------------------------------------

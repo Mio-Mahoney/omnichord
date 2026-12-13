@@ -250,6 +250,32 @@ a:focus-visible {
   cursor: pointer;
 }
 
+/* ---- Voice selects ----------------------------------------------------------------------- */
+
+.select {
+  display: grid;
+  grid-template-columns: 4.2em 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.select select {
+  min-width: 0;
+  padding: 4px 26px 4px 8px;
+  border: 1px solid var(--key-edge);
+  border-radius: 8px;
+  background: var(--key)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b6458' stroke-width='1.6'/%3E%3C/svg%3E")
+    no-repeat right 9px center;
+  box-shadow: 0 2px 0 var(--key-edge);
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  appearance: none;
+  cursor: pointer;
+}
+
 /* ---- Chord section ---------------------------------------------------------------------------- */
 
 .panel-chords {

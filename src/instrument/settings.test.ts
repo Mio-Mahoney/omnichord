@@ -19,6 +19,11 @@ describe('settings', () => {
       ...DEFAULT_SETTINGS,
       tempo: 140,
       memory: false,
+      vibrato: 0.4,
+      tone: 0.2,
+      chordVoice: 'strings' as const,
+      harpVoice: 'bell' as const,
+      trackpad: false,
       volumes: { chord: 0.1, harp: 0.2, rhythm: 0.3 },
     };
     saveSettings(settings, storage);
@@ -30,6 +35,9 @@ describe('settings', () => {
     expect(parseSettings({ tempo: 9999, sustain: -1, rhythmIndex: 42, memory: 'yes' })).toEqual(
       DEFAULT_SETTINGS,
     );
+    expect(
+      parseSettings({ vibrato: 2, tone: -1, chordVoice: 'kazoo', harpVoice: 3, trackpad: 'on' }),
+    ).toEqual(DEFAULT_SETTINGS);
     const storage = new MemoryStorage() as unknown as Storage;
     storage.setItem('online-omnichord:settings:v1', '{not json');
     expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);

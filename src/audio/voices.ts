@@ -3,6 +3,8 @@
 
 import { ROOT_PITCH_CLASS, ROOTS, type Chord, type Quality } from '../music/theory';
 import type { SampleBank } from './loader';
+import { midiToHz } from './pitch';
+import { startChordSynth, synthChordNotes, type ChordVoiceId, type Modulate } from './synthVoices';
 import { slicePlayTime, type LoopEvent } from './rhythm';
 
 export interface Voice {
@@ -74,6 +76,10 @@ export interface ChordVoiceOptions {
   readonly attack: number;
   /** Removes the bass, for chord stabs played over the accompaniment bass. */
   readonly highpass?: number;
+  /** The recorded sound (default) or a synthesized one. */
+  readonly voice?: ChordVoiceId;
+  /** Vibrato, connected to every source's detune. */
+  readonly modulate?: Modulate | null;
 }
 
 export function startChordVoice(
@@ -83,7 +89,8 @@ export function startChordVoice(
   destination: AudioNode,
   opts: ChordVoiceOptions,
 ): Voice {
-  const { when, attack } = opts;
+  const { when } = opts;
+  let { attack } = opts;
   const output = ctx.createGain();
   output.gain.setValueAtTime(0, when);
   output.gain.linearRampToValueAtTime(1, when + attack);
@@ -97,23 +104,54 @@ export function startChordVoice(
 
   const pc = ROOT_PITCH_CLASS[chord.root];
   const sources: AudioScheduledSourceNode[] = [];
-  for (const layer of LAYERS[chord.quality](pc)) {
-    const { buffer, rate } = chordSample(bank, layer.pitchClass, layer.kind);
-    const source = new AudioBufferSourceNode(ctx, { buffer, loop: true, playbackRate: rate });
-    let node: AudioNode = source;
-    if (layer.highpass)
-      node = node.connect(new BiquadFilterNode(ctx, { type: 'highpass', frequency: layer.highpass }));
-    if (layer.lowpass)
-      node = node.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: layer.lowpass }));
-    node.connect(new GainNode(ctx, { gain: layer.gain })).connect(output);
-    source.start(when, (opts.offset ?? 0) % buffer.duration);
-    sources.push(source);
+  const detach: (() => void)[] = [];
+  const modulate = (param: AudioParam) => {
+    if (opts.modulate) detach.push(opts.modulate(param));
+  };
+  const voice = opts.voice ?? 'omnichord';
+  if (voice === 'omnichord') {
+    for (const layer of LAYERS[chord.quality](pc)) {
+      const { buffer, rate } = chordSample(bank, layer.pitchClass, layer.kind);
+      const source = new AudioBufferSourceNode(ctx, { buffer, loop: true, playbackRate: rate });
+      let node: AudioNode = source;
+      if (layer.highpass)
+        node = node.connect(new BiquadFilterNode(ctx, { type: 'highpass', frequency: layer.highpass }));
+      if (layer.lowpass)
+        node = node.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: layer.lowpass }));
+      node.connect(new GainNode(ctx, { gain: layer.gain })).connect(output);
+      modulate(source.detune);
+      source.start(when, (opts.offset ?? 0) % buffer.duration);
+      sources.push(source);
+    }
+    const synthTones = SYNTH_TONES[chord.quality];
+    if (synthTones) {
+      const pad = startSynthPad(ctx, pc, synthTones, output, when);
+      for (const osc of pad) modulate(osc.detune);
+      sources.push(...pad);
+    }
+  } else {
+    const synth = startChordSynth(
+      ctx,
+      voice,
+      synthChordNotes(pc, chord.quality),
+      output,
+      when,
+      opts.modulate ?? null,
+    );
+    sources.push(...synth.sources);
+    detach.push(synth.release);
+    // A slow-speaking voice (strings) swells in over its own attack.
+    if (synth.attack > attack) {
+      output.gain.cancelScheduledValues(when);
+      output.gain.setValueAtTime(0, when);
+      output.gain.linearRampToValueAtTime(1, when + synth.attack);
+      attack = synth.attack;
+    }
   }
-  const synthTones = SYNTH_TONES[chord.quality];
-  if (synthTones) sources.push(...startSynthPad(ctx, pc, synthTones, output, when));
 
   let stopTime: number | null = null;
   sources[0]?.addEventListener('ended', () => {
+    for (const d of detach) d();
     tail.disconnect();
   });
   return {
@@ -149,10 +187,10 @@ function startSynthPad(
   tones: readonly number[],
   destination: AudioNode,
   when: number,
-): AudioScheduledSourceNode[] {
+): OscillatorNode[] {
   const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 1500, Q: 0.6 });
   filter.connect(destination);
-  const sources: AudioScheduledSourceNode[] = [];
+  const sources: OscillatorNode[] = [];
   for (const tone of tones) {
     // Notes between G3 and F#4, plus the octave above at a lower level.
     const midi = 55 + ((((rootPc + tone - 7) % 12) + 12) % 12);
@@ -238,8 +276,4 @@ export function playSlice(
   gain.gain.linearRampToValueAtTime(0, when + length + SLICE_FADE);
   source.start(when, offset);
   source.stop(when + length + SLICE_FADE + 0.005);
-}
-
-export function midiToHz(midi: number): number {
-  return 440 * 2 ** ((midi - 69) / 12);
 }
