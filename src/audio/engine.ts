@@ -239,7 +239,10 @@ export class WebAudioEngine implements SoundEngine {
   private stopRhythm(): void {
     this.rhythm.stop();
     this.transport.remove(this.rhythm);
-    this.graph.setPadMuted(false, this.now());
+    // Drums and accompaniment already scheduled ahead (up to the lookahead) must not play on.
+    const now = this.now();
+    this.graph.cancelRhythmAfter(now);
+    this.graph.setPadMuted(false, now);
   }
 
   private pattern(index: number): Pattern {

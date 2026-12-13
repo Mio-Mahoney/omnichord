@@ -7,6 +7,8 @@ const beat = (at: number): LoopEvent => ({ kind: 'chord', at, length: 0.5 });
 const PATTERNS: Pattern[] = [
   { quarters: 4, bar: 4, events: [beat(0), beat(1), beat(2), beat(3)] },
   { quarters: 3, bar: 3, events: [beat(0), beat(1.5)] },
+  // Two bars of 4/4, one event per beat.
+  { quarters: 8, bar: 4, events: [0, 1, 2, 3, 4, 5, 6, 7].map(beat) },
 ];
 
 function setup() {
@@ -106,17 +108,37 @@ describe('Transport and RhythmTrack', () => {
     expect(gaps.at(-1)).toBeCloseTo(0.5, 9);
   });
 
-  it('switches pattern on a quarter-note boundary', () => {
+  it('switches to a pattern with another bar length on the next bar line', () => {
     const { transport, rhythm, played, run, startRhythm } = setup();
     startRhythm(0, 60);
+    const start = played[0]?.when ?? 0;
     run(1.5);
-    rhythm.change(1, transport.horizon);
-    run(4);
+    const at = rhythm.change(1, transport.horizon);
+    expect(at).toBe(4);
+    run(6);
     const switchIndex = played.findIndex((p) => p.pattern === 1);
     const before = played[switchIndex - 1];
     const after = played[switchIndex];
+    expect(before?.at).toBe(3); // the 4/4 bar plays to its end
     expect(after?.at).toBe(0);
-    expect((after?.when ?? 0) - (before?.when ?? 0)).toBeCloseTo(1, 9);
+    expect((after?.when ?? 0) - start).toBeCloseTo(4, 9);
+    expect(rhythm.grid()).toEqual({ origin: 4, bar: 3 });
+  });
+
+  it('switches to a pattern with the same bar length on the next quarter note, at the same beat', () => {
+    const { transport, rhythm, played, run, startRhythm } = setup();
+    startRhythm(0, 60);
+    const start = played[0]?.when ?? 0;
+    run(5.5); // into the second bar
+    const at = rhythm.change(2, transport.horizon);
+    run(4);
+    const after = played.find((p) => p.pattern === 2);
+    expect(after).toBeDefined();
+    const position = (after?.when ?? 0) - start; // 1 s per quarter note
+    expect(position).toBeCloseTo(at, 9);
+    // The new pattern joins on the same beat of the bar: the downbeat does not move.
+    expect(after?.at).toBeCloseTo(position % 4, 9);
+    expect(rhythm.grid()).toEqual({ origin: 4, bar: 4 });
   });
 
   it("re-reads the current pattern's events from the next quarter note", () => {
@@ -129,6 +151,20 @@ describe('Transport and RhythmTrack', () => {
     run(4);
     expect(played.length - count).toBeLessThanOrEqual(1); // at most the beat already due
     expect(at).toBe(Math.ceil(transport.position() - 4));
+  });
+
+  it('keeps the pattern going from the same point when its events change mid-bar', () => {
+    const { transport, rhythm, played, run, startRhythm, setPatterns } = setup();
+    startRhythm(0, 60);
+    const start = played[0]?.when ?? 0;
+    run(1.5);
+    // The same pattern with an extra off-beat (as when the accompaniment is turned on).
+    setPatterns([{ quarters: 4, bar: 4, events: [0, 1, 2, 2.5, 3].map(beat) }]);
+    rhythm.change(0, transport.horizon);
+    run(4);
+    for (const p of played) expect(((p.when - start) % 4) - p.at).toBeCloseTo(0, 9);
+    expect(played.some((p) => p.at === 2.5)).toBe(true);
+    expect(rhythm.grid()).toEqual({ origin: 0, bar: 4 });
   });
 
   it('stops scheduling a removed track, and the clock with the last track', () => {

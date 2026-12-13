@@ -1,7 +1,7 @@
 // Takes kept in the browser's local storage: the working take (so a reload does not lose it) and
 // the saved takes. Takes are small (positions and note numbers), so local storage is plenty.
 
-import { parseTakeFile, takeToFile, type Take, type TakeFile } from './take';
+import { parseTakeFile, takeToFile, type Take } from './take';
 
 const WORKING_KEY = 'online-omnichord:take:v1';
 const LIBRARY_KEY = 'online-omnichord:takes:v1';
@@ -62,12 +62,14 @@ export class TakeStorage {
   }
 
   rename(id: string, name: string): void {
-    const entries = this.rawEntries().map((e) => (e.id === id ? { id, file: { ...e.file, name } } : e));
+    const entries = this.rawEntries().map((e) =>
+      isEntry(e, id) && isRecord(e.file) ? { ...e, file: { ...e.file, name } } : e,
+    );
     this.storage?.setItem(LIBRARY_KEY, JSON.stringify(entries));
   }
 
   remove(id: string): void {
-    const entries = this.rawEntries().filter((e) => e.id !== id);
+    const entries = this.rawEntries().filter((e) => !isEntry(e, id));
     this.storage?.setItem(LIBRARY_KEY, JSON.stringify(entries));
   }
 
@@ -79,8 +81,13 @@ export class TakeStorage {
     return `Take ${n}`;
   }
 
-  private rawEntries(): { id: string; file: TakeFile }[] {
-    return this.list().map((t) => ({ id: t.id, file: takeToFile(t.take, t.name, new Date(t.savedAt)) }));
+  /**
+   * The library as stored, including entries this version cannot read (written by a newer version,
+   * or damaged): changing one entry must not drop the others.
+   */
+  private rawEntries(): unknown[] {
+    const data = this.read(LIBRARY_KEY, (d) => d);
+    return Array.isArray(data) ? (data as unknown[]) : [];
   }
 
   private read<T>(key: string, parse: (data: unknown) => T): T | null {
@@ -91,6 +98,12 @@ export class TakeStorage {
       return null;
     }
   }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+function isEntry(entry: unknown, id: string): entry is Record<string, unknown> {
+  return isRecord(entry) && entry.id === id;
 }
 
 function defaultStorage(): Storage | null {
