@@ -14,8 +14,10 @@
 
 import type { Chord } from '../music/theory';
 import type { Grid, Track, TrackEvent, Transport } from '../audio/transport';
+import { chordEquals } from '../music/theory';
 import {
   MIN_FREE_LOOP_SECONDS,
+  chordAt,
   closePass,
   insertNote,
   loopLength,
@@ -271,8 +273,11 @@ export class Looper {
 
   /** Removes the take (or a recording in progress). */
   clear(): void {
-    if (this.phase === 'armed' || this.phase === 'recording') this.cancelRecording();
-    else if (this.phase === 'playing' || this.phase === 'overdubbing') {
+    if (this.phase === 'armed' || this.phase === 'recording') {
+      // Closing on a bar line ahead: the take's chords may be locked and scheduled already.
+      if (this.activeFrom !== Infinity) this.stopPlayback();
+      else this.cancelRecording();
+    } else if (this.phase === 'playing' || this.phase === 'overdubbing') {
       this.dub = null;
       this.stopPlayback();
     }
@@ -324,7 +329,8 @@ export class Looper {
     this.lastLiveChord = chord;
     const q = this.transport.isRunning ? this.transport.position(time) : 0;
     const pass = this.pass;
-    if (this.phase === 'armed' && pass?.start === null) {
+    // A chord released (memory off) does not start a recording: it would open in silence.
+    if (this.phase === 'armed' && pass?.start === null && chord !== null) {
       this.beginFree(q);
       pass.initialChord = before; // the chord before this change is the take's first chord
     }
@@ -432,7 +438,16 @@ export class Looper {
     // Free loops go round right where Rec was pressed. With bars, a bar line just passed has had
     // its notes played live (and wrapped to the start), so playback picks up from now.
     this.activeFrom = pass.bar === null ? end : Math.max(end, now);
-    if (take.chords.length > 0) this.lockChords();
+    if (take.chords.length > 0) {
+      this.lockChords();
+      if (now > end + EPSILON) {
+        // A late press: playback starts from now, past the loop's first chord, so the chord for
+        // this point of the loop is set here (the player may have changed it after the bar line).
+        const chord = chordAt(take, (now - this.loopStart) % length);
+        if (!chordEquals(chord, this.lastLiveChord)) this.engine.scheduleChord(chord, this.transport.now());
+        this.host?.followLoopChord(chord);
+      }
+    }
     if (end > now + EPSILON) {
       // Still recording notes until the bar line; then playing.
       this.at(end, () => {
@@ -569,17 +584,32 @@ export class Looper {
     this.onTakeChange(take);
   }
 
-  /** Runs `fn` when the transport reaches a position (or at once if it has). */
+  /**
+   * Runs `fn` when the transport reaches a position (or at once if it has). The time is worked out
+   * again when the timer fires, so a tempo change in between does not make it early.
+   */
   private at(position: number, fn: () => void): void {
-    this.atTime(this.transport.timeAt(position), fn);
+    const check = () => {
+      const remaining = this.transport.timeAt(position) - this.transport.now();
+      if (this.transport.isRunning && remaining > 0.001) this.schedule(check, remaining);
+      else fn();
+    };
+    this.schedule(check, this.transport.timeAt(position) - this.transport.now());
   }
 
+  /** Runs `fn` at an audio-clock time. */
   private atTime(time: number, fn: () => void): void {
-    const delay = Math.max(0, (time - this.transport.now()) * 1000);
-    const handle = this.timers.setTimeout(() => {
-      this.pendingTimers.delete(handle);
-      fn();
-    }, delay);
+    this.schedule(fn, time - this.transport.now());
+  }
+
+  private schedule(fn: () => void, seconds: number): void {
+    const handle = this.timers.setTimeout(
+      () => {
+        this.pendingTimers.delete(handle);
+        fn();
+      },
+      Math.max(0, seconds * 1000),
+    );
     this.pendingTimers.add(handle);
   }
 

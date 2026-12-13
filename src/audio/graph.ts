@@ -16,7 +16,7 @@ import { PadTimeline } from './padTimeline';
 import { bassNote, type LoopEvent } from './rhythm';
 import { SHELF_FREQUENCY, toneFilter, vibratoCents, vibratoHz } from './expression';
 import { harpSynthLength, startHarpSynth, type ChordVoiceId, type HarpVoiceId } from './synthVoices';
-import { harpSample, playBass, playSlice, startChordVoice, type Voice } from './voices';
+import { harpSample, playBass, playSlice, startChordVoice, type Cancel, type Voice } from './voices';
 
 interface HarpVoice {
   readonly midi: number;
@@ -26,6 +26,15 @@ interface HarpVoice {
   /** Decay time constant, or null for the full natural decay. */
   readonly tau: number | null;
   end: number;
+}
+
+/** A rhythm sound scheduled ahead, kept so it can be cancelled before it starts. */
+interface RhythmVoice {
+  readonly start: number;
+  readonly end: number;
+  readonly cancel: Cancel;
+  /** Accompaniment (bass, chord stabs) plays the chord at its start: played again if that changes. */
+  readonly accompaniment: { readonly event: LoopEvent; readonly bpm: number } | null;
 }
 
 const PAD_ATTACK = 0.012;
@@ -72,6 +81,7 @@ export class SoundGraph {
   private readonly buses: Record<Part, GainNode>;
   private bank: SampleBank | null;
   private harpVoices: HarpVoice[] = [];
+  private rhythmVoices: RhythmVoice[] = [];
   private readonly pad: PadTimeline<Voice>;
   private readonly lowpass: BiquadFilterNode;
   private readonly shelf: BiquadFilterNode;
@@ -213,8 +223,17 @@ export class SoundGraph {
 
   /** The chord from `when` on: the pad plays it unless muted, and accompaniment follows it. */
   setChord(chord: Chord | null, when: number): void {
-    this.pad.prune(this.ctx.currentTime);
+    const now = this.ctx.currentTime;
+    this.pad.prune(now);
     this.pad.setChord(chord, when);
+    // Accompaniment already scheduled from `when` on was voiced with the old chord: voice it again.
+    const stale = this.rhythmVoices.filter((v) => v.accompaniment && v.start >= when && v.start > now);
+    if (stale.length === 0) return;
+    this.rhythmVoices = this.rhythmVoices.filter((v) => !stale.includes(v));
+    for (const v of stale) {
+      v.cancel();
+      if (v.accompaniment) this.startRhythmEvent(v.accompaniment.event, v.start, v.accompaniment.bpm, 0);
+    }
   }
 
   /** Mutes the pad from `when` (the rhythm plays the chord as accompaniment instead). */
@@ -295,43 +314,73 @@ export class SoundGraph {
   // ---- Rhythm -----------------------------------------------------------------------------------
 
   playRhythmEvent(event: LoopEvent, when: number, bpm: number, patternIndex: number): void {
+    if (!this.bank) return;
+    this.diagnostics.rhythmEvents++;
+    const now = this.ctx.currentTime;
+    this.rhythmVoices = this.rhythmVoices.filter((v) => v.end > now);
+    this.startRhythmEvent(event, when, bpm, patternIndex);
+  }
+
+  /** Cancels rhythm sounds (drums and accompaniment) scheduled to start after `when`. */
+  cancelRhythmAfter(when: number): void {
+    this.rhythmVoices = this.rhythmVoices.filter((v) => {
+      if (v.start <= when) return true;
+      v.cancel();
+      return false;
+    });
+  }
+
+  // ---- Internals --------------------------------------------------------------------------------
+
+  private startRhythmEvent(event: LoopEvent, when: number, bpm: number, patternIndex: number): void {
     const bank = this.bank;
     if (!bank) return;
-    this.diagnostics.rhythmEvents++;
-    const quarter = 60 / bpm;
+    const length = event.length * (60 / bpm);
     switch (event.kind) {
       case 'slice': {
         const buffer = bank.rhythms[patternIndex];
-        if (buffer) playSlice(this.ctx, buffer, this.buses.rhythm, event, when, bpm);
+        if (!buffer) return;
+        const cancel = playSlice(this.ctx, buffer, this.buses.rhythm, event, when, bpm);
+        this.rhythmVoices.push({ start: when, end: when + length + 0.01, cancel, accompaniment: null });
         return;
       }
       case 'bass': {
+        const accompaniment = { event, bpm };
         const chord = this.chordAt(when);
-        if (!chord) return;
-        const midi = bassNote(soundingPitchClass(chord.root, this.transposeBy), event.degree);
-        log(this.diagnostics.bassNotes, midi);
-        playBass(this.ctx, this.buses.chord, midi, when, event.length * quarter);
+        // Kept even when silent, so a chord that arrives later still gets its bass note.
+        let cancel: Cancel = () => undefined;
+        if (chord) {
+          const midi = bassNote(soundingPitchClass(chord.root, this.transposeBy), event.degree);
+          log(this.diagnostics.bassNotes, midi);
+          cancel = playBass(this.ctx, this.buses.chord, midi, when, length);
+        }
+        this.rhythmVoices.push({ start: when, end: when + length + 0.1, cancel, accompaniment });
         return;
       }
       case 'chord': {
+        const accompaniment = { event, bpm };
         const chord = this.chordAt(when);
-        if (!chord) return;
-        const voice = startChordVoice(this.ctx, bank, chord, this.buses.chord, {
-          when,
-          offset: STAB_OFFSET,
-          attack: 0.006,
-          highpass: 180,
-          voice: this.chordVoice,
-          modulate: this.modulate,
-          transpose: this.transposeBy,
-        });
-        voice.stop(when + event.length * quarter, 0.05);
+        let cancel: Cancel = () => undefined;
+        if (chord) {
+          const voice = startChordVoice(this.ctx, bank, chord, this.buses.chord, {
+            when,
+            offset: STAB_OFFSET,
+            attack: 0.006,
+            highpass: 180,
+            voice: this.chordVoice,
+            modulate: this.modulate,
+            transpose: this.transposeBy,
+          });
+          voice.stop(when + length, 0.05);
+          cancel = () => {
+            voice.stop(when, 0);
+          };
+        }
+        this.rhythmVoices.push({ start: when, end: when + length + 0.1, cancel, accompaniment });
         return;
       }
     }
   }
-
-  // ---- Internals --------------------------------------------------------------------------------
 
   private fadeHarpVoice(v: HarpVoice, t: number, fade: number): void {
     if (t >= v.end) return;

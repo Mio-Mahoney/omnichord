@@ -1,7 +1,11 @@
 // The rhythm section as a transport track: the current pattern repeated from where it started.
-// Pattern changes (and changes to a pattern's events, such as turning the accompaniment on or off)
-// take effect on the first quarter-note boundary after what is already scheduled, so the beat never
-// stumbles.
+// Changes take effect after what is already scheduled and keep the bar grid, so the beat never
+// stumbles and the downbeat stays where it was:
+// - a change to the current pattern's events (turning the accompaniment on or off) applies from the
+//   next quarter note, and the pattern carries on from the same point;
+// - a pattern with the same bar length takes over from the next quarter note, at the same beat of
+//   the bar;
+// - a pattern with another bar length (4/4 to 3/4) starts on the next bar line.
 
 import { RHYTHMS, barQuarters, loopEvents, type LoopEvent } from './rhythm';
 import manifest from './sampleManifest.json';
@@ -44,7 +48,8 @@ export class RhythmTrack implements Track {
   readonly gridPriority = 0;
   private readonly opts: RhythmTrackOptions;
   private segment: Segment | null = null;
-  private pending: { index: number; at: number } | null = null;
+  /** A change waiting for the scheduler to reach `at`; its pattern loops from `start`. */
+  private pending: { index: number; pattern: Pattern; at: number; start: number } | null = null;
 
   constructor(opts: RhythmTrackOptions) {
     this.opts = opts;
@@ -62,21 +67,36 @@ export class RhythmTrack implements Track {
   }
 
   /**
-   * Switches to `index` (or re-reads the current pattern's events) at the first quarter-note
-   * boundary at or after `horizon`, the position the transport has scheduled up to. Returns that
-   * position.
+   * Switches to `index` (or re-reads the current pattern's events) after `horizon`, the position
+   * the transport has scheduled up to, keeping the bar grid (see the top of the file). Returns the
+   * position the change takes effect at.
    */
   change(index: number, horizon: number): number {
     const segment = this.segment;
     if (!segment) return horizon;
-    const at = Math.max(segment.start, Math.ceil(horizon - EPSILON));
-    if (at <= segment.start + EPSILON) {
+    const pattern = this.opts.pattern(index);
+    const quarter = Math.max(segment.start, Math.ceil(horizon - EPSILON));
+    if (quarter <= segment.start + EPSILON) {
       // Nothing of the current pattern has been scheduled yet: replace it outright.
-      this.segment = { index, pattern: this.opts.pattern(index), start: segment.start };
+      this.segment = { index, pattern, start: segment.start };
       this.pending = null;
       return segment.start;
     }
-    this.pending = { index, at };
+    const bar = segment.pattern.bar;
+    const barsIn = (quarter - segment.start) / bar;
+    let at: number;
+    let start: number;
+    if (index === segment.index) {
+      at = quarter;
+      start = segment.start;
+    } else if (Math.abs(pattern.bar - bar) < EPSILON) {
+      at = quarter;
+      start = segment.start + Math.floor(barsIn + EPSILON) * bar;
+    } else {
+      at = segment.start + Math.ceil(barsIn - EPSILON) * bar;
+      start = at;
+    }
+    this.pending = { index, pattern, at, start };
     return at;
   }
 
@@ -91,7 +111,7 @@ export class RhythmTrack implements Track {
     const pending = this.pending;
     if (pending && pending.at < to) {
       if (pending.at > from) this.collectSegment(segment, from, pending.at, out);
-      segment = { index: pending.index, pattern: this.opts.pattern(pending.index), start: pending.at };
+      segment = { index: pending.index, pattern: pending.pattern, start: pending.start };
       this.segment = segment;
       this.pending = null;
       from = Math.max(from, pending.at);
