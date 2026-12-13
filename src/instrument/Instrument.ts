@@ -13,6 +13,7 @@ import {
   type Chord,
   type ChordButton,
 } from '../music/theory';
+import type { ChordVoiceId, HarpVoiceId } from '../audio/synthVoices';
 
 export type Part = 'chord' | 'harp' | 'rhythm';
 
@@ -30,6 +31,16 @@ export interface Settings {
   readonly accompaniment: boolean;
   /** The rhythm starts with the next chord button press. */
   readonly syncStart: boolean;
+  /** Vibrato depth on chords and strumplate, 0 (none) .. 1 (wide). */
+  readonly vibrato: number;
+  /** Vibrato speed, 0 (slow) .. 1 (fast). */
+  readonly vibratoSpeed: number;
+  /** Tone, 0 (dark) .. 0.5 (as recorded) .. 1 (bright). */
+  readonly tone: number;
+  readonly chordVoice: ChordVoiceId;
+  readonly harpVoice: HarpVoiceId;
+  /** Two-finger scrolling over the instrument changes vibrato (up/down) and tone (left/right). */
+  readonly trackpad: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +51,12 @@ export const DEFAULT_SETTINGS: Settings = {
   tempo: 101,
   accompaniment: true,
   syncStart: false,
+  vibrato: 0,
+  vibratoSpeed: 0.5,
+  tone: 0.5,
+  chordVoice: 'omnichord',
+  harpVoice: 'omnichord',
+  trackpad: true,
 };
 
 export const TEMPO_RANGE = { min: 50, max: 200 } as const;
@@ -52,6 +69,11 @@ export interface SoundEngine {
   silenceHarp(): void;
   setVolume(part: Part, value: number): void;
   setSustain(value: number): void;
+  setVibrato(depth: number): void;
+  setVibratoSpeed(speed: number): void;
+  setTone(tone: number): void;
+  setChordVoice(voice: ChordVoiceId): void;
+  setHarpVoice(voice: HarpVoiceId): void;
   setRhythmPlaying(playing: boolean): void;
   setRhythmPattern(index: number): void;
   setTempo(bpm: number): void;
@@ -270,6 +292,46 @@ export class Instrument {
     this.engine.setSustain(v);
   }
 
+  setVibrato(value: number): void {
+    const v = clamp(value, 0, 1);
+    if (v === this.settings.vibrato) return;
+    this.updateSettings({ vibrato: v });
+    this.engine.setVibrato(v);
+  }
+
+  setVibratoSpeed(value: number): void {
+    const v = clamp(value, 0, 1);
+    this.updateSettings({ vibratoSpeed: v });
+    this.engine.setVibratoSpeed(v);
+  }
+
+  setTone(value: number): void {
+    const v = clamp(value, 0, 1);
+    if (v === this.settings.tone) return;
+    this.updateSettings({ tone: v });
+    this.engine.setTone(v);
+  }
+
+  /** Moves vibrato and tone by the given amounts (a trackpad gesture), within their ranges. */
+  nudgeExpression(vibrato: number, tone: number): void {
+    if (vibrato !== 0) this.setVibrato(this.settings.vibrato + vibrato);
+    if (tone !== 0) this.setTone(this.settings.tone + tone);
+  }
+
+  setChordVoice(voice: ChordVoiceId): void {
+    this.updateSettings({ chordVoice: voice });
+    this.engine.setChordVoice(voice);
+  }
+
+  setHarpVoice(voice: HarpVoiceId): void {
+    this.updateSettings({ harpVoice: voice });
+    this.engine.setHarpVoice(voice);
+  }
+
+  setTrackpad(on: boolean): void {
+    this.updateSettings({ trackpad: on });
+  }
+
   setMemory(on: boolean): void {
     this.updateSettings({ memory: on });
     // Turning memory off silences a latched chord that is no longer held.
@@ -410,6 +472,11 @@ export class Instrument {
     const s = this.settings;
     for (const part of ['chord', 'harp', 'rhythm'] as const) this.engine.setVolume(part, s.volumes[part]);
     this.engine.setSustain(s.sustain);
+    this.engine.setVibrato(s.vibrato);
+    this.engine.setVibratoSpeed(s.vibratoSpeed);
+    this.engine.setTone(s.tone);
+    this.engine.setChordVoice(s.chordVoice);
+    this.engine.setHarpVoice(s.harpVoice);
     this.engine.setRhythmPattern(s.rhythmIndex);
     this.engine.setTempo(s.tempo);
     this.engine.setAccompaniment(s.accompaniment);

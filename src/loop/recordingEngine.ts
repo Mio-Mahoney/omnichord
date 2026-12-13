@@ -4,6 +4,7 @@
 
 import type { Part, SoundEngine } from '../instrument/Instrument';
 import type { Chord } from '../music/theory';
+import type { ChordVoiceId, HarpVoiceId } from '../audio/synthVoices';
 
 export interface LiveRecorder {
   recordNote(midi: number, time: number): void;
@@ -39,6 +40,26 @@ export class RecordingEngine implements SoundEngine {
 
   setSustain(value: number): void {
     this.engine.setSustain(value);
+  }
+
+  setVibrato(depth: number): void {
+    this.engine.setVibrato(depth);
+  }
+
+  setVibratoSpeed(speed: number): void {
+    this.engine.setVibratoSpeed(speed);
+  }
+
+  setTone(tone: number): void {
+    this.engine.setTone(tone);
+  }
+
+  setChordVoice(voice: ChordVoiceId): void {
+    this.engine.setChordVoice(voice);
+  }
+
+  setHarpVoice(voice: HarpVoiceId): void {
+    this.engine.setHarpVoice(voice);
   }
 
   setRhythmPlaying(playing: boolean): void {

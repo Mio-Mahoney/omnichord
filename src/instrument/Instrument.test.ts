@@ -13,6 +13,8 @@ class FakeEngine implements SoundEngine {
   notes: number[] = [];
   silenced = 0;
   rhythm: boolean[] = [];
+  vibrato: number[] = [];
+  tone: number[] = [];
   setChord(chord: Chord | null) {
     this.chords.push(chord);
   }
@@ -24,6 +26,15 @@ class FakeEngine implements SoundEngine {
   }
   setVolume() {}
   setSustain() {}
+  setVibrato(depth: number) {
+    this.vibrato.push(depth);
+  }
+  setVibratoSpeed() {}
+  setTone(tone: number) {
+    this.tone.push(tone);
+  }
+  setChordVoice() {}
+  setHarpVoice() {}
   setRhythmPlaying(playing: boolean) {
     this.rhythm.push(playing);
   }
@@ -235,6 +246,23 @@ describe('rhythm and stop', () => {
     instrument.setVolume('harp', 2);
     expect(instrument.getState().settings.tempo).toBe(200);
     expect(instrument.getState().settings.volumes.harp).toBe(1);
+  });
+});
+
+describe('expression', () => {
+  it('applies saved vibrato and tone on start, clamps them and nudges within range', () => {
+    const { engine, instrument } = setup({ vibrato: 0.2, tone: 0.9 });
+    expect(engine.vibrato).toEqual([0.2]);
+    expect(engine.tone).toEqual([0.9]);
+    instrument.nudgeExpression(0.3, 0.3);
+    expect(instrument.getState().settings.vibrato).toBeCloseTo(0.5);
+    expect(instrument.getState().settings.tone).toBe(1);
+    instrument.nudgeExpression(-2, 0);
+    expect(instrument.getState().settings.vibrato).toBe(0);
+    // Already at the end of its range: the engine is not called again.
+    instrument.nudgeExpression(-0.1, 0.1);
+    expect(engine.vibrato).toEqual([0.2, 0.5, 0]);
+    expect(engine.tone).toEqual([0.9, 1]);
   });
 });
 

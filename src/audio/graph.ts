@@ -2,7 +2,10 @@
 // BaseAudioContext. The live engine plays it on an AudioContext; exporting a take renders the same
 // graph on an OfflineAudioContext, so a file sounds exactly like playback.
 //
-// Signal flow:  voices -> part bus (chord | harp | rhythm) -> master -> limiter -> destination
+// Signal flow:  voices -> part bus (chord | harp | rhythm) -> master -> tone -> limiter -> destination
+//
+// One vibrato oscillator drives the detune of every pitched source (chords and strumplate, not the
+// drums or the bass), so its depth and speed change everything that sounds at once.
 //
 // Every method takes the audio-clock time it applies at, so events can be scheduled ahead.
 
@@ -11,11 +14,13 @@ import type { Part } from '../instrument/Instrument';
 import type { SampleBank } from './loader';
 import { PadTimeline } from './padTimeline';
 import { bassNote, type LoopEvent } from './rhythm';
+import { SHELF_FREQUENCY, toneFilter, vibratoCents, vibratoHz } from './expression';
+import { harpSynthLength, startHarpSynth, type ChordVoiceId, type HarpVoiceId } from './synthVoices';
 import { playBass, playSlice, startChordVoice, type Voice } from './voices';
 
 interface HarpVoice {
   readonly midi: number;
-  readonly source: AudioBufferSourceNode;
+  readonly sources: readonly AudioScheduledSourceNode[];
   readonly gain: GainNode;
   readonly start: number;
   /** Decay time constant, or null for the full natural decay. */
@@ -65,7 +70,13 @@ export class SoundGraph {
   private bank: SampleBank | null;
   private harpVoices: HarpVoice[] = [];
   private readonly pad: PadTimeline<Voice>;
+  private readonly lowpass: BiquadFilterNode;
+  private readonly shelf: BiquadFilterNode;
+  private readonly vibratoLfo: OscillatorNode;
+  private readonly vibratoDepth: GainNode;
   sustain = 0.7;
+  private chordVoice: ChordVoiceId = 'omnichord';
+  private harpVoice: HarpVoiceId = 'omnichord';
 
   constructor(ctx: BaseAudioContext, bank: SampleBank | null = null) {
     this.ctx = ctx;
@@ -78,8 +89,16 @@ export class SoundGraph {
       release: 0.15,
     });
     limiter.connect(ctx.destination);
+    this.lowpass = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20_000, Q: 0.5 });
+    this.shelf = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: SHELF_FREQUENCY, gain: 0 });
+    this.lowpass.connect(this.shelf).connect(limiter);
     const master = new GainNode(ctx, { gain: 0.9 });
-    master.connect(limiter);
+    master.connect(this.lowpass);
+
+    this.vibratoLfo = new OscillatorNode(ctx, { frequency: vibratoHz(0.5) });
+    this.vibratoDepth = new GainNode(ctx, { gain: 0 });
+    this.vibratoLfo.connect(this.vibratoDepth);
+    this.vibratoLfo.start(0);
     this.buses = {
       chord: new GainNode(ctx),
       harp: new GainNode(ctx),
@@ -92,7 +111,12 @@ export class SoundGraph {
         const bank = this.bank;
         if (!bank) return { stop: () => undefined };
         log(this.diagnostics.padChords, chordName(chord));
-        return startChordVoice(this.ctx, bank, chord, this.buses.chord, { when, attack: PAD_ATTACK });
+        return startChordVoice(this.ctx, bank, chord, this.buses.chord, {
+          when,
+          attack: PAD_ATTACK,
+          voice: this.chordVoice,
+          modulate: this.modulate,
+        });
       },
       stop: (voice, when) => {
         voice.stop(when, PAD_RELEASE);
@@ -119,6 +143,52 @@ export class SoundGraph {
     this.buses[part].gain.value = volumeGain(value);
   }
 
+  // ---- Expression and voices -------------------------------------------------------------------
+
+  /** Vibrato depth (0..1) from `when`, gliding briefly so a trackpad sweep sounds continuous. */
+  setVibrato(depth: number, when: number): void {
+    this.vibratoDepth.gain.setTargetAtTime(vibratoCents(depth), when, 0.03);
+  }
+
+  setVibratoSpeed(speed: number, when: number): void {
+    this.vibratoLfo.frequency.setTargetAtTime(vibratoHz(speed), when, 0.05);
+  }
+
+  /** Tone (0..1, 0.5 as recorded) from `when`. */
+  setTone(tone: number, when: number): void {
+    const { lowpass, shelfGain } = toneFilter(tone);
+    this.lowpass.frequency.setTargetAtTime(lowpass, when, 0.03);
+    this.shelf.gain.setTargetAtTime(shelfGain, when, 0.03);
+  }
+
+  /** Sets every expression parameter at once (for a render that starts from fixed settings). */
+  setExpressionNow(e: { vibrato: number; vibratoSpeed: number; tone: number }): void {
+    this.vibratoDepth.gain.value = vibratoCents(e.vibrato);
+    this.vibratoLfo.frequency.value = vibratoHz(e.vibratoSpeed);
+    const { lowpass, shelfGain } = toneFilter(e.tone);
+    this.lowpass.frequency.value = lowpass;
+    this.shelf.gain.value = shelfGain;
+  }
+
+  /** The chord sound from `when`: a sounding pad switches to it at once. */
+  setChordVoice(voice: ChordVoiceId, when: number): void {
+    if (voice === this.chordVoice) return;
+    this.chordVoice = voice;
+    this.pad.restart(when);
+  }
+
+  /** The strumplate sound for notes plucked from now on; ringing notes keep theirs. */
+  setHarpVoice(voice: HarpVoiceId): void {
+    this.harpVoice = voice;
+  }
+
+  private readonly modulate = (detune: AudioParam): (() => void) => {
+    this.vibratoDepth.connect(detune);
+    return () => {
+      this.vibratoDepth.disconnect(detune);
+    };
+  };
+
   // ---- Chord pad --------------------------------------------------------------------------------
 
   /** The chord from `when` on: the pad plays it unless muted, and accompaniment follows it. */
@@ -139,12 +209,13 @@ export class SoundGraph {
   // ---- Strumplate -------------------------------------------------------------------------------
 
   playHarpNote(midi: number, when: number): void {
+    const voice = this.harpVoice;
     const buffer = this.bank?.harp.get(midi);
     if (!buffer) return;
     const now = this.ctx.currentTime;
     this.harpVoices = this.harpVoices.filter((v) => v.end > now);
     const tau = harpDecay(this.sustain);
-    let end = when + buffer.duration;
+    let end = when + (voice === 'omnichord' ? buffer.duration : harpSynthLength(voice));
     if (tau !== null) end = Math.min(end, when + HARP_DECAY_DELAY + tau * 7);
 
     // A string plucked again cuts its previous sound, like on the instrument. Usually the earlier
@@ -162,14 +233,23 @@ export class SoundGraph {
     }
 
     const gain = new GainNode(this.ctx, { gain: 1 });
-    const source = new AudioBufferSourceNode(this.ctx, { buffer });
-    source.connect(gain).connect(this.buses.harp);
+    gain.connect(this.buses.harp);
     if (tau !== null) gain.gain.setTargetAtTime(0, when + HARP_DECAY_DELAY, tau);
-    source.start(when);
-    source.stop(end);
-    const voice: HarpVoice = { midi, source, gain, start: when, tau, end };
-    this.harpVoices.push(voice);
-    if (cutAt !== null) this.fadeHarpVoice(voice, cutAt, HARP_CHOKE);
+    let sources: AudioScheduledSourceNode[];
+    if (voice === 'omnichord') {
+      const source = new AudioBufferSourceNode(this.ctx, { buffer });
+      source.connect(gain);
+      const detach = this.modulate(source.detune);
+      source.addEventListener('ended', detach);
+      source.start(when);
+      source.stop(end);
+      sources = [source];
+    } else {
+      sources = startHarpSynth(this.ctx, voice, midi, gain, when, end, this.modulate);
+    }
+    const harpVoice: HarpVoice = { midi, sources, gain, start: when, tau, end };
+    this.harpVoices.push(harpVoice);
+    if (cutAt !== null) this.fadeHarpVoice(harpVoice, cutAt, HARP_CHOKE);
     log(this.diagnostics.harpNotes, midi);
     log(this.diagnostics.harpTimes, when);
   }
@@ -217,6 +297,8 @@ export class SoundGraph {
           offset: STAB_OFFSET,
           attack: 0.006,
           highpass: 180,
+          voice: this.chordVoice,
+          modulate: this.modulate,
         });
         voice.stop(when + event.length * quarter, 0.05);
         return;
@@ -238,10 +320,12 @@ export class SoundGraph {
     v.gain.gain.setValueAtTime(level, t);
     v.gain.gain.linearRampToValueAtTime(0, t + fade);
     v.end = t + fade;
-    try {
-      v.source.stop(t + fade + 0.005);
-    } catch {
-      // Browsers that allow only one stop() keep the earlier stop time.
+    for (const source of v.sources) {
+      try {
+        source.stop(t + fade + 0.005);
+      } catch {
+        // Browsers that allow only one stop() keep the earlier stop time.
+      }
     }
   }
 }

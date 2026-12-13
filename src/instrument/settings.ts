@@ -2,6 +2,7 @@
 // so older or hand-edited data can never break the instrument.
 
 import { RHYTHMS } from '../audio/rhythm';
+import { CHORD_VOICES, HARP_VOICES } from '../audio/synthVoices';
 import { DEFAULT_SETTINGS, TEMPO_RANGE, type Settings } from './Instrument';
 
 const KEY = 'online-omnichord:settings:v1';
@@ -51,11 +52,21 @@ export function parseSettings(value: unknown): Settings {
         : d.tempo,
     accompaniment: typeof v.accompaniment === 'boolean' ? v.accompaniment : d.accompaniment,
     syncStart: typeof v.syncStart === 'boolean' ? v.syncStart : d.syncStart,
+    vibrato: unit(v.vibrato, d.vibrato),
+    vibratoSpeed: unit(v.vibratoSpeed, d.vibratoSpeed),
+    tone: unit(v.tone, d.tone),
+    chordVoice: oneOf(CHORD_VOICES, v.chordVoice, d.chordVoice),
+    harpVoice: oneOf(HARP_VOICES, v.harpVoice, d.harpVoice),
+    trackpad: typeof v.trackpad === 'boolean' ? v.trackpad : d.trackpad,
   };
 }
 
 function unit(value: unknown, fallback: number): number {
   return typeof value === 'number' && value >= 0 && value <= 1 ? value : fallback;
+}
+
+function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
+  return options.find((o) => o === value) ?? fallback;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
