@@ -41,6 +41,8 @@ export interface Settings {
   readonly harpVoice: HarpVoiceId;
   /** Two-finger scrolling over the instrument changes vibrato (up/down) and tone (left/right). */
   readonly trackpad: boolean;
+  /** Semitones every pitched sound is shifted by, so the nine button roots reach any key. */
+  readonly transpose: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -57,9 +59,12 @@ export const DEFAULT_SETTINGS: Settings = {
   chordVoice: 'omnichord',
   harpVoice: 'omnichord',
   trackpad: true,
+  transpose: 0,
 };
 
 export const TEMPO_RANGE = { min: 50, max: 200 } as const;
+/** A tritone either way: every key is at most six semitones from the buttons. */
+export const TRANSPOSE_RANGE = { min: -6, max: 6 } as const;
 
 /** What the instrument needs from the audio side. */
 export interface SoundEngine {
@@ -74,6 +79,8 @@ export interface SoundEngine {
   setTone(tone: number): void;
   setChordVoice(voice: ChordVoiceId): void;
   setHarpVoice(voice: HarpVoiceId): void;
+  /** Shifts chords, strumplate and bass by a number of semitones. */
+  setTranspose(semitones: number): void;
   setRhythmPlaying(playing: boolean): void;
   setRhythmPattern(index: number): void;
   setTempo(bpm: number): void;
@@ -332,6 +339,13 @@ export class Instrument {
     this.updateSettings({ trackpad: on });
   }
 
+  setTranspose(semitones: number): void {
+    const v = Math.round(clamp(semitones, TRANSPOSE_RANGE.min, TRANSPOSE_RANGE.max));
+    if (v === this.settings.transpose) return;
+    this.updateSettings({ transpose: v });
+    this.engine.setTranspose(v);
+  }
+
   setMemory(on: boolean): void {
     this.updateSettings({ memory: on });
     // Turning memory off silences a latched chord that is no longer held.
@@ -477,6 +491,7 @@ export class Instrument {
     this.engine.setTone(s.tone);
     this.engine.setChordVoice(s.chordVoice);
     this.engine.setHarpVoice(s.harpVoice);
+    this.engine.setTranspose(s.transpose);
     this.engine.setRhythmPattern(s.rhythmIndex);
     this.engine.setTempo(s.tempo);
     this.engine.setAccompaniment(s.accompaniment);

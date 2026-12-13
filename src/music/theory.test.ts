@@ -3,6 +3,9 @@ import manifest from '../audio/sampleManifest.json';
 import {
   ROOTS,
   chordName,
+  formatTranspose,
+  pitchClass,
+  soundingPitchClass,
   qualityForRows,
   resolveChord,
   rowsForQuality,
@@ -80,6 +83,31 @@ describe('strumNotes', () => {
         for (const n of strumNotes({ root, quality })) expect(available.has(n)).toBe(true);
       }
     }
+  });
+});
+
+describe('transposed names', () => {
+  it('names the key a button sounds in, reaching the keys without a column', () => {
+    expect(chordName({ root: 'C', quality: 'major' }, 1)).toBe('D♭');
+    expect(chordName({ root: 'G', quality: 'minor7' }, 1)).toBe('A♭m7');
+    expect(chordName({ root: 'F', quality: 'seventh' }, 1)).toBe('F♯7');
+    expect(chordName({ root: 'Eb', quality: 'major' }, -4)).toBe('B');
+    expect(chordName({ root: 'B', quality: 'augmented' }, 6)).toBe('Faug');
+  });
+
+  it('wraps pitch classes and formats the amount with a real minus sign', () => {
+    expect(pitchClass(-1)).toBe(11);
+    expect(pitchClass(14)).toBe(2);
+    expect(soundingPitchClass('Bb', 3)).toBe(1);
+    expect(formatTranspose(0)).toBe('0');
+    expect(formatTranspose(3)).toBe('+3');
+    expect(formatTranspose(-6)).toBe('−6');
+  });
+
+  it('reaches all twelve keys within the transpose range', () => {
+    const keys = new Set<number>();
+    for (let t = -6; t <= 6; t++) keys.add(soundingPitchClass('C', t));
+    expect(keys.size).toBe(12);
   });
 });
 

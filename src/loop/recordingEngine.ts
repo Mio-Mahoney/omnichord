@@ -62,6 +62,10 @@ export class RecordingEngine implements SoundEngine {
     this.engine.setHarpVoice(voice);
   }
 
+  setTranspose(semitones: number): void {
+    this.engine.setTranspose(semitones);
+  }
+
   setRhythmPlaying(playing: boolean): void {
     this.engine.setRhythmPlaying(playing);
   }

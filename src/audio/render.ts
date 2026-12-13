@@ -15,6 +15,8 @@ import { audibleEnd, encodeWav } from './wav';
 export interface MixSettings {
   readonly volumes: Readonly<Record<Part, number>>;
   readonly sustain: number;
+  /** Semitones to shift every pitched sound by. */
+  readonly transpose: number;
   readonly vibrato: number;
   readonly vibratoSpeed: number;
   readonly tone: number;
@@ -56,6 +58,7 @@ export async function renderTake(opts: RenderOptions): Promise<Float32Array> {
   graph.setExpressionNow(opts);
   graph.setChordVoice(opts.chordVoice, 0);
   graph.setHarpVoice(opts.harpVoice);
+  graph.setTranspose(opts.transpose, 0);
 
   const timeAt = (q: number) => (q * 60) / tempo;
   const events: TrackEvent[] = [];

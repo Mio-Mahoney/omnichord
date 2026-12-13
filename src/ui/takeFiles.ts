@@ -6,7 +6,7 @@ import type { Services } from './context';
 
 const SAMPLE_RATE = 44100;
 
-/** Renders a take as it plays now (current tempo, rhythm, mix, voices and expression) to a WAV file. */
+/** Renders a take as it plays now (tempo, rhythm, mix, transpose, voices, expression) to a WAV file. */
 export async function takeToWav(
   { engine, instrument }: Services,
   take: Take,

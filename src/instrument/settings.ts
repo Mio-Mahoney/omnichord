@@ -3,7 +3,7 @@
 
 import { RHYTHMS } from '../audio/rhythm';
 import { CHORD_VOICES, HARP_VOICES } from '../audio/synthVoices';
-import { DEFAULT_SETTINGS, TEMPO_RANGE, type Settings } from './Instrument';
+import { DEFAULT_SETTINGS, TEMPO_RANGE, TRANSPOSE_RANGE, type Settings } from './Instrument';
 
 const KEY = 'online-omnichord:settings:v1';
 
@@ -58,6 +58,12 @@ export function parseSettings(value: unknown): Settings {
     chordVoice: oneOf(CHORD_VOICES, v.chordVoice, d.chordVoice),
     harpVoice: oneOf(HARP_VOICES, v.harpVoice, d.harpVoice),
     trackpad: typeof v.trackpad === 'boolean' ? v.trackpad : d.trackpad,
+    transpose:
+      Number.isInteger(v.transpose) &&
+      (v.transpose as number) >= TRANSPOSE_RANGE.min &&
+      (v.transpose as number) <= TRANSPOSE_RANGE.max
+        ? (v.transpose as number)
+        : d.transpose,
   };
 }
 
