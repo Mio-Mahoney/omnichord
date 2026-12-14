@@ -35,6 +35,8 @@ export interface Progression {
   readonly feel: Feel;
   /** One or two sentences on what it is and where it is heard. */
   readonly summary: string;
+  /** Why it works: in plain words, and in music theory terms for the theory view. */
+  readonly why: { readonly plain: string; readonly theory: string };
   /** Ideas for freestyling over it on the omnichord. */
   readonly tips: readonly string[];
 }

@@ -4,7 +4,8 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { RHYTHMS } from '../audio/rhythm';
 import { chordKeyLabel } from '../input/keymap';
-import { keySpelling, soundingName } from '../library/chart';
+import { keySpelling, soundingEquals, soundingName, type SoundingChord } from '../library/chart';
+import { analyse, isBlues, type Role } from '../library/harmony';
 import {
   PROGRESSIONS,
   SONGS,
@@ -16,6 +17,8 @@ import {
 } from '../library/library';
 import { learnHref, pieceHref, type LearnRoute, type LearnTab } from '../library/route';
 import { ROW_LABEL, displayRoot, formatTranspose, rowsForQuality, type Chord } from '../music/theory';
+import { ChordCard, ExplainSwitch, KeyMap, RoleLegend } from './ChordMap';
+import { chordId, useExplain, type Explain } from './explain';
 import { useInstrumentState, useServices } from './context';
 import type { Practice } from './usePractice';
 
@@ -294,6 +297,8 @@ function SongList() {
 function PieceDetail({ practice }: { practice: Practice }) {
   const { instrument } = useServices();
   const { settings } = useInstrumentState();
+  const [mode, setMode] = useExplain();
+  const [focus, setFocus] = useState<string | null>(null);
   const { piece, steps, index } = practice;
   const progression = piece.kind === 'progression' ? findProgression(piece.id) : undefined;
   const song = piece.kind === 'song' ? findSong(piece.id) : undefined;
@@ -301,6 +306,7 @@ function PieceDetail({ practice }: { practice: Practice }) {
   const backTab: LearnTab = piece.kind === 'progression' ? 'progressions' : 'songs';
   const rhythmIndex = RHYTHMS.findIndex((r) => r.id === piece.feel.rhythm);
   const feelSet = settings.rhythmIndex === rhythmIndex && settings.tempo === piece.feel.tempo;
+  const transpose = practice.fit ?? settings.transpose;
 
   // Index of the first chart token of every line, and the guide step each token belongs to.
   const lineStarts: number[][] = [];
@@ -322,6 +328,25 @@ function PieceDetail({ practice }: { practice: Practice }) {
   const songs = progression ? songsUsing(progression.id) : [];
   const songProgression = song?.progression ? findProgression(song.progression) : undefined;
 
+  // Each chord once, in the order it first comes, with the step it first comes at.
+  const unique: { chord: SoundingChord; step: number }[] = [];
+  steps.forEach((s, i) => {
+    if (!unique.some((u) => soundingEquals(u.chord, s.chord))) unique.push({ chord: s.chord, step: i });
+  });
+  const currentChord = steps[index]?.chord;
+  const blues = isBlues(
+    steps.map((s) => s.chord),
+    piece.tonic,
+  );
+  // Cards (and a progression's chips when each is one chord) share columns, so a step sits over its card.
+  const columns = {
+    '--cols': Math.min(unique.length, 4),
+    '--cols-narrow': unique.length === 4 ? 2 : Math.min(unique.length, 3),
+  } as CSSProperties;
+  const focusProps = (chord: SoundingChord) => (focused: boolean) => {
+    setFocus((f) => (focused ? chordId(chord) : f === chordId(chord) ? null : f));
+  };
+
   return (
     <article className="library-body piece">
       <a className="piece-back" href={learnHref(backTab)}>
@@ -330,7 +355,7 @@ function PieceDetail({ practice }: { practice: Practice }) {
       <h3>
         {piece.title} <small>{piece.subtitle}</small>
       </h3>
-      {progression && <p>{progression.summary}</p>}
+      {progression && <p className="piece-summary">{progression.summary}</p>}
       {song?.note && <p className="library-fine">{song.note}</p>}
       {songProgression && (
         <p>
@@ -370,20 +395,65 @@ function PieceDetail({ practice }: { practice: Practice }) {
         >
           {feelSet ? `Rhythm: ${feelLabel(piece.feel)}` : `Use ${feelLabel(piece.feel)}`}
         </button>
+        <ExplainSwitch mode={mode} onChange={setMode} />
       </div>
 
+      <section className="harmony" aria-label="The chords on the buttons">
+        <figure className="harmony-map">
+          <KeyMap
+            tonic={piece.tonic}
+            minor={piece.minor}
+            spelling={piece.spelling}
+            transpose={transpose}
+            steps={steps.map((s) => s.chord)}
+            path={piece.kind === 'progression'}
+            current={index}
+            focus={focus}
+            blues={blues}
+          />
+          <figcaption>{mapCaption(piece.minor, mode)}</figcaption>
+        </figure>
+        <div className="harmony-why">
+          <h4>{progression ? 'Why it works' : 'Reading the map'}</h4>
+          {progression ? (
+            <p>{mode === 'plain' ? progression.why.plain : progression.why.theory}</p>
+          ) : (
+            <p>
+              The labelled buttons are the {keyLabel(piece.tonic, piece.minor)} chords, marked with their
+              Roman numerals. This song uses {unique.length} chord{unique.length === 1 ? '' : 's'}
+              {songProgression ? ` and follows ${songProgression.name}` : ''}.
+            </p>
+          )}
+          <RoleLegend mode={mode} minor={piece.minor} />
+        </div>
+      </section>
+
+      <h4>{piece.kind === 'progression' ? 'The progression' : 'Chart'}</h4>
       {piece.sections.map((section, sectionIndex) => (
         <section key={section.name} className="chart-section">
-          {piece.sections.length > 1 || piece.kind === 'song' ? <h4>{section.name}</h4> : null}
+          {piece.sections.length > 1 || piece.kind === 'song' ? <h5>{section.name}</h5> : null}
           {section.lines.map((line, lineIndex) => (
             <div key={lineIndex} className="chart-line">
-              <div className="chart-bars">
+              <div
+                className="chart-bars"
+                data-grid={
+                  piece.kind === 'progression' &&
+                  line.steps.length === unique.length &&
+                  line.steps.every((step) => step.bars === 1)
+                    ? true
+                    : undefined
+                }
+                style={columns}
+              >
                 {line.steps.map((step, i) => {
                   const s = stepOfToken((lineStarts[sectionIndex]?.[lineIndex] ?? 0) + i);
                   const buttons = practice.buttonsFor(step.chord);
+                  const a = analyse(step.chord, piece.tonic, piece.minor, blues);
                   return (
                     <ChartChip
                       key={i}
+                      numeral={a.numeral}
+                      role={a.role}
                       name={soundingName(step.chord, piece.spelling)}
                       bars={step.bars}
                       keys={buttons ? chordKeys(buttons) : ''}
@@ -391,6 +461,7 @@ function PieceDetail({ practice }: { practice: Practice }) {
                       onClick={() => {
                         practice.goTo(s);
                       }}
+                      onFocusChange={focusProps(step.chord)}
                     />
                   );
                 })}
@@ -400,6 +471,27 @@ function PieceDetail({ practice }: { practice: Practice }) {
           ))}
         </section>
       ))}
+
+      <h4>How to play {unique.length === 1 ? 'the chord' : `the ${unique.length} chords`}</h4>
+      <div className="chord-cards" style={columns}>
+        {unique.map(({ chord, step }) => (
+          <ChordCard
+            key={chordId(chord)}
+            chord={chord}
+            tonic={piece.tonic}
+            minor={piece.minor}
+            spelling={piece.spelling}
+            transpose={transpose}
+            mode={mode}
+            blues={blues}
+            current={currentChord !== undefined && soundingEquals(currentChord, chord)}
+            onSelect={() => {
+              practice.goTo(step);
+            }}
+            onFocusChange={focusProps(chord)}
+          />
+        ))}
+      </div>
 
       {progression && (
         <>
@@ -430,24 +522,51 @@ function PieceDetail({ practice }: { practice: Practice }) {
   );
 }
 
+function mapCaption(minor: boolean, mode: Explain): string {
+  if (mode === 'theory')
+    return minor
+      ? "Each column is a perfect 5th above the one to its left. A minor key's chords sit together: i, iv and v on the minor row, and ♭III, ♭VI and ♭VII, its relative major's chords, three columns to the left on the major row."
+      : "Each column is a perfect 5th above the one to its left, the circle of fifths. A major key's diatonic triads form a block: IV, I and V on the major row, and their relative minors ii, vi and iii three columns to the right.";
+  return minor
+    ? "Neighbouring columns sound good together. A minor key's main chords sit side by side on the minor row, with their major partners three columns to the left."
+    : "Neighbouring columns sound good together. A major key's three main chords sit side by side on the major row, home in the middle, and their minor partners sit three columns to the right.";
+}
+
 function ChartChip(props: {
+  numeral: string;
+  role: Role;
   name: string;
   bars: number;
   keys: string;
   current: boolean;
   onClick: () => void;
+  onFocusChange: (focused: boolean) => void;
 }): ReactNode {
-  const { name, bars, keys, current, onClick } = props;
+  const { numeral, role, name, bars, keys, current, onClick, onFocusChange } = props;
   const length = bars === 1 ? '' : bars === 0.5 ? '½ bar' : `${bars} bars`;
   return (
     <button
       type="button"
       className="chart-chip"
+      data-role={role}
       style={{ '--bars': bars } as CSSProperties}
       data-current={current || undefined}
       aria-current={current ? 'step' : undefined}
       onClick={onClick}
+      onMouseEnter={() => {
+        onFocusChange(true);
+      }}
+      onMouseLeave={() => {
+        onFocusChange(false);
+      }}
+      onFocus={() => {
+        onFocusChange(true);
+      }}
+      onBlur={() => {
+        onFocusChange(false);
+      }}
     >
+      <span className="chart-numeral">{numeral}</span>
       <span className="chart-chord">{name}</span>
       {keys && <kbd>{keys}</kbd>}
       {length && <span className="chart-length">{length}</span>}
