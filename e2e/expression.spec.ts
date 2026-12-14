@@ -39,6 +39,39 @@ test('scrolling over the controls panel scrolls it instead', async ({ page }) =>
   expect((await expression(page)).vibrato).toBe(0);
 });
 
+test('the page scrolls outside the instrument, and with Option held over it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openInstrument(page);
+  await page.evaluate(() => {
+    window.location.hash = '#/learn';
+  });
+  await expect(page.getByRole('heading', { name: 'Learn to play' })).toBeVisible();
+
+  // Over the library: an ordinary page scroll.
+  const library = await page.locator('.library').boundingBox();
+  if (!library) throw new Error('library is not visible');
+  await page.mouse.move(library.x + 40, Math.min(library.y + 20, 700));
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect((await expression(page)).vibrato).toBe(0);
+
+  // Over the instrument with Option (Alt) held: the page scrolls back, vibrato stays put.
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await overChords(page);
+  await page.keyboard.down('Alt');
+  await page.mouse.wheel(0, 200);
+  await page.keyboard.up('Alt');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect((await expression(page)).vibrato).toBe(0);
+
+  // Without Option the instrument still takes the gesture.
+  await overChords(page);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await expression(page)).vibrato).toBeCloseTo(0.5);
+});
+
 test('with Trackpad off, scrolling leaves vibrato and tone alone', async ({ page }) => {
   await openInstrument(page);
   await page.getByRole('button', { name: 'Trackpad' }).click();
