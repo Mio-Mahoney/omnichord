@@ -49,7 +49,7 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
         <span className="hint">
           Chords <kbd>Q</kbd>-<kbd>O</kbd> <kbd>A</kbd>-<kbd>L</kbd> <kbd>Z</kbd>-<kbd>.</kbd> · Strum{' '}
           <kbd>1</kbd>-<kbd>=</kbd> · Rhythm <kbd>Space</kbd> · Loop <kbd>Enter</kbd> · Vibrato and tone:
-          two-finger scroll
+          two-finger scroll (<kbd>⌥</kbd> + scroll moves the page)
         </span>
         {pwa.updateAvailable ? (
           <button type="button" className="link-button" onClick={reloadWithUpdate}>
