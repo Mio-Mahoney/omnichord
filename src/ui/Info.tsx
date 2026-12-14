@@ -113,6 +113,18 @@ export function Info() {
       </section>
 
       <section>
+        <h2>Learn chords &amp; songs</h2>
+        <p>
+          <a href="#/learn">Learn chords &amp; songs</a> (in the footer) opens a library under the instrument:
+          freestyle basics, common chord progressions with ideas for improvising over them, and songs to
+          cover. Open a progression or song and the buttons of the next chord glow, while the bar above the
+          instrument names the chord and its keys. Play it and the guide moves on, round and round. Each piece
+          can be moved to any key; the library sets Transpose so its chords sit on the buttons, and suggests a
+          rhythm and tempo.
+        </p>
+      </section>
+
+      <section>
         <h2>Loop</h2>
         <p>
           The Loop controls record what you play and play it back round and round, like a loop pedal, so you

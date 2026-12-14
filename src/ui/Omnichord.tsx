@@ -1,20 +1,26 @@
+import { learnHref, type LearnRoute } from '../library/route';
 import { reloadWithUpdate } from '../pwa';
 import { ChordButtons } from './ChordButtons';
 import { Controls } from './Controls';
 import { Display } from './Display';
+import { Library, PracticeBar } from './Learn';
 import { Strumplate } from './Strumplate';
 import { stopAll, usePwaState, useServices } from './context';
 import { useKeyboard } from './useKeyboard';
+import { usePractice } from './usePractice';
 import { useTrackpad } from './useTrackpad';
 
-export function Omnichord() {
+/** The instrument, with the learning library under it when `learn` is set. */
+export function Omnichord({ learn }: { learn: LearnRoute | null }) {
   const services = useServices();
   const pwa = usePwaState();
+  const practice = usePractice(learn?.piece);
   useKeyboard();
   useTrackpad();
 
   return (
-    <main className="page">
+    <main className="page" data-practice={practice ? true : undefined}>
+      {practice && learn && <PracticeBar practice={practice} closeHref={learnHref(learn.tab)} />}
       <div className="instrument">
         <section className="panel panel-controls" aria-label="Controls">
           <Controls />
@@ -24,7 +30,7 @@ export function Omnichord() {
             <span className="brand-name">online omnichord</span>
             <Display />
           </header>
-          <ChordButtons />
+          <ChordButtons target={practice?.target ?? null} />
         </section>
         <section className="panel panel-strum" aria-label="Strumplate">
           <Strumplate />
@@ -52,8 +58,10 @@ export function Omnichord() {
         ) : (
           pwa.offlineReady && <span className="offline">Works offline</span>
         )}
+        {learn ? <a href="#/">Close library</a> : <a href={learnHref()}>Learn chords &amp; songs</a>}
         <a href="#/info">Instructions &amp; info</a>
       </footer>
+      {learn && <Library route={learn} practice={practice} />}
     </main>
   );
 }

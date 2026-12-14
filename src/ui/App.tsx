@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { parseLearnRoute } from '../library/route';
 import { Info } from './Info';
 import { Omnichord } from './Omnichord';
 import { stopAll, useServices } from './context';
@@ -10,7 +11,10 @@ function subscribeHash(listener: () => void) {
   };
 }
 
-/** Two views selected by the URL hash, so any static file server can host the app. */
+/**
+ * Views selected by the URL hash, so any static file server can host the app: the instrument, the
+ * instrument with the learning library (#/learn...), and the instructions.
+ */
 export function App() {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash);
   const services = useServices();
@@ -22,5 +26,5 @@ export function App() {
     if (showInfo) stopAll(services);
   }, [showInfo, services]);
 
-  return showInfo ? <Info /> : <Omnichord />;
+  return showInfo ? <Info /> : <Omnichord learn={parseLearnRoute(hash)} />;
 }

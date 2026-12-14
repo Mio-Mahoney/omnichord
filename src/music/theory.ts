@@ -95,7 +95,7 @@ export function strumNotes(chord: Chord): number[] {
   return notes;
 }
 
-const QUALITY_SUFFIX: Readonly<Record<Quality, string>> = {
+export const QUALITY_SUFFIX: Readonly<Record<Quality, string>> = {
   major: '',
   minor: 'm',
   seventh: '7',
@@ -118,9 +118,14 @@ export function soundingPitchClass(root: Root, transpose = 0): number {
   return pitchClass(ROOT_PITCH_CLASS[root] + transpose);
 }
 
+/** The name of a key or chord root from its pitch class, e.g. "E♭" for 3. */
+export function keyName(pc: number): string {
+  return KEY_NAMES[pitchClass(pc)] ?? '?';
+}
+
 /** The key a button root sounds in, e.g. "E♭", or "E" when transposed up a semitone. */
 export function displayRoot(root: Root, transpose = 0): string {
-  return KEY_NAMES[soundingPitchClass(root, transpose)] ?? '?';
+  return keyName(soundingPitchClass(root, transpose));
 }
 
 /** A transpose amount for display: "0", "+2", "−3" (with a real minus sign). */
