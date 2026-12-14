@@ -87,8 +87,9 @@ export function Info() {
             <b>Expression.</b> Vibrato adds a pitch wobble to chords and strumplate (Speed sets how fast);
             Tone darkens or brightens everything, with the middle as recorded. With <b>Trackpad</b> on,
             two-finger scrolling over the instrument plays these live while you play: up and down for vibrato,
-            left and right for tone. Scrolling over the controls panel still scrolls it; turn Trackpad off if
-            you want scrolling everywhere.
+            left and right for tone. Only the instrument itself takes the gesture: the controls panel, the
+            library and the rest of the page scroll as usual, and holding <kbd>Option</kbd> (<kbd>Alt</kbd>)
+            while you scroll moves the page from anywhere. Turn Trackpad off for plain scrolling everywhere.
           </li>
           <li>
             <b>Rhythm.</b> Six patterns (rock, waltz, slow rock, latin, foxtrot, swing). <kbd>Space</kbd> or
