@@ -120,3 +120,57 @@ test('clicking a chart chord jumps the guide to it', async ({ page }) => {
   await expect(next(page)).toHaveText('G');
   await expect(page.locator('.practice-count')).toHaveText('5 / 8');
 });
+
+test('a progression is drawn on the buttons with its numerals, roles and notes', async ({ page }) => {
+  await openLibrary(page, '#/learn/progressions/pop');
+  await expect(page.getByRole('img', { name: /^Path on the buttons:/ })).toHaveAccessibleName(
+    'Path on the buttons: I (C), then V (G), then vi (Am), then IV (F).',
+  );
+  const cards = page.locator('.chord-card');
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(1)).toHaveAccessibleName('V, G: Tension. Press T. Notes G B D.');
+  await expect(cards.first()).toHaveAttribute('aria-current', 'step');
+
+  // Clicking a chord card moves the guide to it, and its buttons glow on the instrument.
+  await cards.nth(2).click();
+  await expect(next(page)).toHaveText('Am');
+  await expect(target(page)).toHaveAccessibleName('A Minor (key J)');
+  await expect(cards.nth(2)).toHaveAttribute('aria-current', 'step');
+});
+
+test('chords can be explained in plain words or music theory, and the choice is kept', async ({ page }) => {
+  await openLibrary(page, '#/learn/progressions/ii-v-i');
+  const card = page.locator('.chord-card').first();
+  await expect(card).toContainText('Away');
+  await expect(card.locator('.chord-tone small')).toHaveText(['root', '3rd', '5th', '7th']);
+  await page.getByRole('button', { name: 'Music theory' }).click();
+  await expect(page.getByRole('button', { name: 'Music theory' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(card).toContainText('Subdominant function');
+  await expect(card).toContainText('supertonic');
+  await expect(card.locator('.chord-tone small')).toHaveText([
+    'root',
+    'minor 3rd',
+    'perfect 5th',
+    'minor 7th',
+  ]);
+  await expect(page.locator('.harmony-why p')).toContainText('guide-tone line');
+  // Chord keys still play the instrument after clicking the switch.
+  await page.keyboard.down('KeyH');
+  await page.keyboard.down('KeyN');
+  await expect(next(page)).toHaveText('G7');
+  await page.keyboard.up('KeyN');
+  await page.keyboard.up('KeyH');
+
+  await page.reload();
+  await page.waitForFunction(() => window.__omnichord.engine.getStatus().state === 'ready');
+  await expect(page.getByRole('button', { name: 'Music theory' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a song marks its chords on the key map without a path', async ({ page }) => {
+  await openLibrary(page, '#/learn/songs/amazing-grace');
+  await expect(page.getByRole('img', { name: /^Chords of the song on the buttons:/ })).toHaveAccessibleName(
+    'Chords of the song on the buttons: G, C, D, G7.',
+  );
+  await expect(page.locator('.chord-card')).toHaveCount(4);
+  await expect(page.locator('.chart-chip').first()).toContainText('I');
+});
