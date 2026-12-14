@@ -29,7 +29,7 @@ interface OmnichordHandle {
       heldZones: boolean[];
       rhythmPlaying: boolean;
       chordsFollowLoop: boolean;
-      settings: { vibrato: number; tone: number; trackpad: boolean };
+      settings: { vibrato: number; tone: number; trackpad: boolean; transpose: number };
     };
   };
   looper: {

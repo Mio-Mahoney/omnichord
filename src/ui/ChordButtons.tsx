@@ -7,17 +7,22 @@ import {
   buttonId,
   displayRoot,
   rowsForQuality,
+  type Chord,
   type ChordButton,
 } from '../music/theory';
 import { useInstrumentState, useServices } from './context';
 import { capturePointer } from './pointer';
 
-/** The 27 chord buttons: columns of roots, rows of major / minor / 7th, staggered like the instrument. */
-export function ChordButtons() {
+/**
+ * The 27 chord buttons: columns of roots, rows of major / minor / 7th, staggered like the instrument.
+ * `target` marks the buttons of the chord to play next while practising from the library.
+ */
+export function ChordButtons({ target = null }: { target?: Chord | null }) {
   const { instrument, engine } = useServices();
   const state = useInstrumentState();
   const sounding = state.soundingChord;
   const litRows = sounding ? rowsForQuality(sounding.quality) : [];
+  const targetRows = target ? rowsForQuality(target.quality) : [];
   // Columns are labelled with the key they sound in, so a transposed instrument reads true.
   const { transpose } = state.settings;
 
@@ -60,6 +65,7 @@ export function ChordButtons() {
             const button = { root, row };
             const held = state.heldButtons.has(buttonId(button));
             const lit = sounding?.root === root && litRows.includes(row);
+            const targeted = target?.root === root && targetRows.includes(row);
             const key = chordKeyLabel(button);
             return (
               <button
@@ -69,6 +75,7 @@ export function ChordButtons() {
                 className="chord-button"
                 data-held={held || undefined}
                 data-lit={lit || undefined}
+                data-target={targeted || undefined}
                 aria-pressed={held}
                 aria-label={`${displayRoot(root, transpose)} ${ROW_LABEL[row]} (key ${key})`}
                 onPointerDown={(e) => {

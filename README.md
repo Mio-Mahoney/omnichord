@@ -35,6 +35,19 @@ add strumplate layers (Undo removes the last). Takes are saved in the browser's 
 be exported and imported as JSON take files, and render to a WAV file offline with the same sound
 engine.
 
+## Learning library
+
+`Learn chords & songs` in the footer opens a library under the instrument: freestyle basics,
+common chord progressions (I-V-vi-IV, 12-bar blues, ii-V-I and more) with improvising tips, and
+songs to cover. With a piece open, the buttons of the next chord glow and the guide moves on as you
+play; any piece can be moved to any key, and the library sets Transpose so it fits the buttons.
+
+The data is plain TypeScript in `src/library/`: add a progression to `progressions.ts` (Roman
+numeral chart) or a song to `songs.ts` (chord symbol chart). The chart syntax is documented at the
+top of `src/library/chart.ts`, and `library.test.ts` checks every entry parses, fits the buttons in
+all 12 keys and uses a real rhythm. Only public-domain songs may carry lyrics; for any other song
+add just the title, artist, key and chords (the test enforces the first part, the second is on you).
+
 ## Requirements
 
 - Node.js 20.19+ or 22.12+ and npm (22.12+ for the desktop app).
