@@ -1,7 +1,7 @@
 // The learning library: freestyle basics, chord progressions and songs, shown under the instrument,
 // and the practice bar above it that shows which chord to play next.
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { RHYTHMS } from '../audio/rhythm';
 import { chordKeyLabel } from '../input/keymap';
 import { keySpelling, soundingEquals, soundingName, type SoundingChord } from '../library/chart';
@@ -17,8 +17,9 @@ import {
 } from '../library/library';
 import { learnHref, pieceHref, type LearnRoute, type LearnTab } from '../library/route';
 import { ROW_LABEL, displayRoot, formatTranspose, rowsForQuality, type Chord } from '../music/theory';
-import { ChordCard, ExplainSwitch, KeyMap, RoleLegend } from './ChordMap';
-import { chordId, useExplain, type Explain } from './explain';
+import { ChordCard, ExplainSwitch, RoleLegend } from './ChordMap';
+import { chordId, type Explain } from './explain';
+import { showInstrument } from './showInstrument';
 import { useInstrumentState, useServices } from './context';
 import type { Practice } from './usePractice';
 
@@ -48,13 +49,26 @@ function feelLabel(feel: Feel): string {
 // ---- Practice bar ---------------------------------------------------------------------------------
 
 /** Above the instrument while a piece is open: the chord to play next and how to play it. */
-export function PracticeBar({ practice, closeHref }: { practice: Practice; closeHref: string }) {
+export function PracticeBar({
+  practice,
+  closeHref,
+  onPreview,
+}: {
+  practice: Practice;
+  closeHref: string;
+  /** Shows a step's chord on the instrument while it is pointed at. */
+  onPreview: (chord: SoundingChord | null) => void;
+}) {
   const { settings } = useInstrumentState();
   const { piece, steps, index } = practice;
   const next = steps[index];
   const after = steps[(index + 1) % steps.length];
   const nextButtons = next && practice.buttonsFor(next.chord);
   const afterButtons = after && practice.buttonsFor(after.chord);
+  // A progression's steps stay in view while playing; a song's are too many for the bar.
+  const chords = steps.map((s) => s.chord);
+  const blues = isBlues(chords, piece.tonic);
+  const strip = piece.kind === 'progression' && practice.inTune && steps.length <= 12;
 
   return (
     <section className="practice-bar" aria-label="Practice">
@@ -87,6 +101,44 @@ export function PracticeBar({ practice, closeHref }: { practice: Practice; close
             Set transpose {formatTranspose(practice.fit ?? 0)}
           </button>
         </div>
+      )}
+      {strip && (
+        <ol className="practice-steps" aria-label="Steps">
+          {chords.map((chord, i) => {
+            const { numeral, role } = analyse(chord, piece.tonic, piece.minor, blues);
+            return (
+              <li key={i}>
+                <button
+                  type="button"
+                  data-role={role}
+                  data-current={i === index || undefined}
+                  aria-current={i === index ? 'step' : undefined}
+                  aria-label={`Step ${i + 1}: ${numeral}, ${soundingName(chord, piece.spelling)}`}
+                  onClick={(e) => {
+                    onPreview(null);
+                    practice.goTo(i);
+                    e.currentTarget.blur();
+                  }}
+                  onMouseEnter={() => {
+                    onPreview(chord);
+                  }}
+                  onMouseLeave={() => {
+                    onPreview(null);
+                  }}
+                  onFocus={() => {
+                    onPreview(chord);
+                  }}
+                  onBlur={() => {
+                    onPreview(null);
+                  }}
+                >
+                  <small>{i + 1}</small>
+                  {numeral}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
       )}
       <div className="practice-nav">
         <span className="practice-count">
@@ -137,7 +189,16 @@ const TABS: readonly { tab: LearnTab; label: string }[] = [
   { tab: 'songs', label: 'Songs' },
 ];
 
-export function Library({ route, practice }: { route: LearnRoute; practice: Practice | null }) {
+export interface LibraryProps {
+  readonly route: LearnRoute;
+  readonly practice: Practice | null;
+  readonly explain: Explain;
+  readonly onExplainChange: (mode: Explain) => void;
+  /** Shows a chord on the instrument without playing it, or stops showing one. */
+  readonly onPreview: (chord: SoundingChord | null) => void;
+}
+
+export function Library({ route, practice, explain, onExplainChange, onPreview }: LibraryProps) {
   return (
     <section className="library" aria-label="Learn">
       <header className="library-header">
@@ -156,7 +217,12 @@ export function Library({ route, practice }: { route: LearnRoute; practice: Prac
       {route.tab === 'basics' && <Basics />}
       {route.tab !== 'basics' &&
         (practice ? (
-          <PieceDetail practice={practice} />
+          <PieceDetail
+            practice={practice}
+            mode={explain}
+            onModeChange={onExplainChange}
+            onPreview={onPreview}
+          />
         ) : route.piece ? (
           <p>
             That {route.piece.kind} is not in the library. <a href={learnHref(route.tab)}>See them all</a>.
@@ -294,11 +360,21 @@ function SongList() {
   );
 }
 
-function PieceDetail({ practice }: { practice: Practice }) {
+function PieceDetail({
+  practice,
+  mode,
+  onModeChange,
+  onPreview,
+}: {
+  practice: Practice;
+  mode: Explain;
+  onModeChange: (mode: Explain) => void;
+  onPreview: (chord: SoundingChord | null) => void;
+}) {
   const { instrument } = useServices();
   const { settings } = useInstrumentState();
-  const [mode, setMode] = useExplain();
-  const [focus, setFocus] = useState<string | null>(null);
+  // The chord being looked at, so leaving one card for another does not clear the newer preview.
+  const previewing = useRef<string | null>(null);
   const { piece, steps, index } = practice;
   const progression = piece.kind === 'progression' ? findProgression(piece.id) : undefined;
   const song = piece.kind === 'song' ? findSong(piece.id) : undefined;
@@ -344,7 +420,20 @@ function PieceDetail({ practice }: { practice: Practice }) {
     '--cols-narrow': unique.length === 4 ? 2 : Math.min(unique.length, 3),
   } as CSSProperties;
   const focusProps = (chord: SoundingChord) => (focused: boolean) => {
-    setFocus((f) => (focused ? chordId(chord) : f === chordId(chord) ? null : f));
+    if (focused) {
+      previewing.current = chordId(chord);
+      onPreview(chord);
+    } else if (previewing.current === chordId(chord)) {
+      previewing.current = null;
+      onPreview(null);
+    }
+  };
+  // Choosing a chord makes it the next one and brings the instrument, where it glows, into view.
+  const choose = (step: number) => {
+    previewing.current = null;
+    onPreview(null);
+    practice.goTo(step);
+    showInstrument();
   };
 
   return (
@@ -395,32 +484,19 @@ function PieceDetail({ practice }: { practice: Practice }) {
         >
           {feelSet ? `Rhythm: ${feelLabel(piece.feel)}` : `Use ${feelLabel(piece.feel)}`}
         </button>
-        <ExplainSwitch mode={mode} onChange={setMode} />
+        <ExplainSwitch mode={mode} onChange={onModeChange} />
       </div>
 
-      <section className="harmony" aria-label="The chords on the buttons">
-        <figure className="harmony-map">
-          <KeyMap
-            tonic={piece.tonic}
-            minor={piece.minor}
-            spelling={piece.spelling}
-            transpose={transpose}
-            steps={steps.map((s) => s.chord)}
-            path={piece.kind === 'progression'}
-            current={index}
-            focus={focus}
-            blues={blues}
-          />
-          <figcaption>{mapCaption(piece.minor, mode)}</figcaption>
-        </figure>
+      <section className="harmony" aria-label="Why it works">
         <div className="harmony-why">
-          <h4>{progression ? 'Why it works' : 'Reading the map'}</h4>
+          <h4>{progression ? 'Why it works' : 'Reading the buttons'}</h4>
           {progression ? (
             <p>{mode === 'plain' ? progression.why.plain : progression.why.theory}</p>
           ) : (
             <p>
-              The labelled buttons are the {keyLabel(piece.tonic, piece.minor)} chords, marked with their
-              Roman numerals. This song uses {unique.length} chord{unique.length === 1 ? '' : 's'}
+              The buttons this song uses are marked on the instrument with their Roman numerals in{' '}
+              {keyLabel(piece.tonic, piece.minor)}, coloured by the job each chord does. It uses{' '}
+              {unique.length} chord{unique.length === 1 ? '' : 's'}
               {songProgression ? ` and follows ${songProgression.name}` : ''}.
             </p>
           )}
@@ -459,7 +535,7 @@ function PieceDetail({ practice }: { practice: Practice }) {
                       keys={buttons ? chordKeys(buttons) : ''}
                       current={s === index}
                       onClick={() => {
-                        practice.goTo(s);
+                        choose(s);
                       }}
                       onFocusChange={focusProps(step.chord)}
                     />
@@ -486,7 +562,7 @@ function PieceDetail({ practice }: { practice: Practice }) {
             blues={blues}
             current={currentChord !== undefined && soundingEquals(currentChord, chord)}
             onSelect={() => {
-              practice.goTo(step);
+              choose(step);
             }}
             onFocusChange={focusProps(chord)}
           />
@@ -520,16 +596,6 @@ function PieceDetail({ practice }: { practice: Practice }) {
       )}
     </article>
   );
-}
-
-function mapCaption(minor: boolean, mode: Explain): string {
-  if (mode === 'theory')
-    return minor
-      ? "Each column is a perfect 5th above the one to its left. A minor key's chords sit together: i, iv and v on the minor row, and ♭III, ♭VI and ♭VII, its relative major's chords, three columns to the left on the major row."
-      : "Each column is a perfect 5th above the one to its left, the circle of fifths. A major key's diatonic triads form a block: IV, I and V on the major row, and their relative minors ii, vi and iii three columns to the right.";
-  return minor
-    ? "Neighbouring columns sound good together. A minor key's main chords sit side by side on the minor row, with their major partners three columns to the left."
-    : "Neighbouring columns sound good together. A major key's three main chords sit side by side on the major row, home in the middle, and their minor partners sit three columns to the right.";
 }
 
 function ChartChip(props: {

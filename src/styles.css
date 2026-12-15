@@ -1037,6 +1037,162 @@ a:focus-visible {
   text-decoration: none;
 }
 
+/* The step strip: the progression stays in view, pinned with the bar, while the instrument is played. */
+.practice-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.practice-steps button {
+  min-width: 2.4em;
+  padding: 3px 7px 4px;
+  border: 1px solid rgb(255 243 214 / 22%);
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: inset 0 -3px 0 var(--role-tint);
+  color: var(--display-ink);
+  font: 700 0.85rem/1.1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.practice-steps small {
+  margin-right: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.practice-steps button[data-current] {
+  border-color: var(--next);
+  background: var(--next);
+  box-shadow: none;
+  color: #fff;
+}
+
+.page[data-practice] .instrument {
+  /* Clear of the sticky practice bar when scrolled to. */
+  scroll-margin-top: 88px;
+}
+
+/*
+ * The open piece on the real instrument. Buttons it uses carry their numeral in their role colour,
+ * the rest step back, and the chord being looked at in the library is outlined. Nothing here takes
+ * pointer events, so playing is never in the way.
+ */
+.chord-buttons[data-overlay] .chord-button:not([data-marked], [data-held], [data-lit], [data-target]) {
+  opacity: 0.5;
+}
+
+.chord-button[data-marked]:not([data-held], [data-lit]) {
+  border-color: var(--role);
+  background: linear-gradient(#fffdf8 30%, var(--role-tint));
+}
+
+.chord-button-mark,
+.chord-button-steps {
+  position: absolute;
+  pointer-events: none;
+}
+
+.chord-button-mark {
+  top: 5px;
+  left: 7px;
+  font-weight: 800;
+  font-size: clamp(0.85rem, 1.6vw, 1.3rem);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chord-button-mark [data-role] {
+  color: var(--role);
+}
+
+.chord-button-mark sup {
+  margin-left: 1px;
+  font-size: 0.62em;
+  font-weight: 700;
+}
+
+.chord-button-steps {
+  top: calc(10px + 1.3rem);
+  left: 4px;
+  max-width: calc(100% - 8px);
+  padding: 1px 3px 2px;
+  border-radius: 999px;
+  background: var(--display-bg);
+  color: var(--display-ink);
+  font:
+    700 0.72rem/1.15 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  white-space: nowrap;
+}
+
+/* The step to play next: a filled green chip, not only a colour. */
+.chord-button-steps [data-current] {
+  display: inline-block;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--next);
+  color: #fff;
+}
+
+.chord-button[data-preview] {
+  outline: 3px dashed var(--role, var(--next));
+  outline-offset: 3px;
+  animation: none;
+}
+
+/* Strumplate: every zone names its note and the part of the chord it is. */
+.strumplate[data-guide] .strum-zone[data-root]:not([data-held]) {
+  background: rgb(255 255 255 / 6%);
+}
+
+.strum-tone {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.strum-degree {
+  min-width: 2.2em;
+  padding: 0 6px 1px;
+  border: 1px solid color-mix(in srgb, var(--role-tint) 45%, transparent);
+  border-radius: 999px;
+  color: var(--role-tint);
+  font-size: 0.66rem;
+  text-align: center;
+}
+
+.strum-zone[data-root] .strum-degree {
+  border-color: var(--role-tint);
+  background: var(--role-tint);
+  color: var(--role);
+}
+
+.strum-name {
+  min-width: 2em;
+  color: #e4e1ec;
+  font-weight: 700;
+  text-align: right;
+}
+
+.strumplate[data-preview] .strum-degree {
+  border-style: dashed;
+}
+
+.strumplate[data-preview] .strum-name {
+  color: #b9b6c4;
+  font-style: italic;
+}
+
 .library {
   width: min(1240px, 100%);
   padding: 4px 22px 22px;
@@ -1229,9 +1385,9 @@ a:focus-visible {
 
 /*
  * Roles: colour is meaning here, never decoration. Green stays reserved for "play this next", as on
- * the instrument's glowing buttons.
+ * the instrument's glowing buttons. Set on the page so the instrument and the library share them.
  */
-.library {
+.page {
   --home: #2d5f94;
   --home-tint: #e2ecf7;
   --away: #6d43a0;
@@ -1266,11 +1422,11 @@ a:focus-visible {
   --role-tint: var(--colour-tint);
 }
 
-/* ---- Key map and why it works ---- */
+/* ---- Why it works ---- */
 
 .harmony {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 20px 32px;
   align-items: start;
   margin: 18px 0 8px;
@@ -1280,197 +1436,6 @@ a:focus-visible {
   box-shadow:
     0 2px 4px rgb(60 45 20 / 14%) inset,
     0 1px 0 #fff8;
-}
-
-.harmony-map {
-  margin: 0;
-}
-
-.key-map {
-  display: block;
-  width: 100%;
-  height: auto;
-  font-family: inherit;
-}
-
-.key-map-column {
-  fill: var(--ink-panel);
-  font-size: 13px;
-  font-weight: 700;
-  text-anchor: middle;
-}
-
-.key-map-row {
-  fill: var(--ink-panel);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-anchor: end;
-  text-transform: uppercase;
-}
-
-.key-map-shadow {
-  fill: var(--key-edge);
-  opacity: 0.45;
-}
-
-.key-map-face {
-  fill: var(--key);
-  stroke: var(--key-edge);
-  stroke-width: 1;
-  opacity: 0.7;
-  transition:
-    fill 160ms ease-out,
-    stroke 160ms ease-out;
-}
-
-.key-map-button[data-role] .key-map-shadow {
-  fill: var(--role);
-  opacity: 0.35;
-}
-
-.key-map-button[data-role] .key-map-face {
-  fill: var(--role-tint);
-  stroke: var(--role);
-  stroke-width: 1.5;
-  opacity: 1;
-}
-
-.key-map-button[data-outside] .key-map-face {
-  stroke-dasharray: 4 3;
-}
-
-.key-map-button[data-focused] .key-map-face {
-  stroke: var(--ink);
-  stroke-width: 2.5;
-}
-
-.key-map-button[data-current] .key-map-face {
-  fill: var(--next-tint);
-  stroke: var(--next);
-  stroke-width: 3;
-}
-
-.key-map-button[data-current] .key-map-shadow {
-  fill: var(--next);
-}
-
-.key-map-numeral {
-  fill: var(--role);
-  font-size: 17px;
-  font-weight: 800;
-  text-anchor: middle;
-}
-
-.key-map-name {
-  fill: var(--ink);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-anchor: middle;
-}
-
-.key-map-key {
-  /* Same place and face as the keycaps on the labelled chords, muted: 4.99:1 on the key face. */
-  fill: var(--ink-panel);
-  font:
-    700 9.5px ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
-  text-anchor: middle;
-}
-
-.key-map-keycap rect {
-  fill: var(--key);
-  stroke: var(--key-edge);
-  stroke-width: 1;
-}
-
-.key-map-keycap text {
-  fill: var(--ink);
-  font:
-    700 9.5px ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
-  text-anchor: middle;
-}
-
-.key-map-edge path {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-}
-
-.key-map-edge .key-map-edge-halo {
-  stroke: var(--panel);
-  stroke-width: 6;
-  opacity: 0.85;
-}
-
-.key-map-edge[data-closing] path:not(.key-map-edge-halo) {
-  stroke-dasharray: 5 5;
-  opacity: 0.6;
-}
-
-.key-map-arrowhead {
-  fill: var(--ink);
-}
-
-.key-map-arrowhead-now {
-  fill: var(--next);
-}
-
-/* The step just taken: drawn in green, from the last chord into the one to play now. */
-.key-map-edge[data-now] path:not(.key-map-edge-halo) {
-  stroke: var(--next);
-  stroke-width: 3;
-  stroke-dasharray: none;
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .key-map-edge[data-now] path:not(.key-map-edge-halo) {
-    stroke-dasharray: 1;
-    animation: key-map-draw 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-}
-
-@keyframes key-map-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.key-map-visits rect {
-  fill: var(--display-bg);
-}
-
-.key-map-visits text {
-  fill: var(--display-ink);
-  font-size: 10.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-anchor: middle;
-}
-
-.key-map-visits[data-current] rect {
-  fill: var(--next);
-}
-
-.key-map-visits[data-current] text {
-  fill: #fff;
-}
-
-.harmony-map figcaption {
-  margin-top: 10px;
-  font-size: 0.85rem;
-  color: var(--ink-panel);
 }
 
 .harmony-why h4 {
@@ -1708,6 +1673,21 @@ a:focus-visible {
   font-size: 0.88rem;
 }
 
+/* Says what a click does, since it moves the guide and scrolls up to the instrument. */
+.chord-card-go {
+  align-self: start;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--next);
+  opacity: 0;
+}
+
+.chord-card:hover .chord-card-go,
+.chord-card:focus-visible .chord-card-go,
+.chord-card[data-current] .chord-card-go {
+  opacity: 1;
+}
+
 .chord-card-rows {
   color: var(--ink-soft);
 }
@@ -1808,6 +1788,15 @@ a:focus-visible {
 
   .strum-zone:first-child {
     border-left: none;
+  }
+
+  .strum-tone {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .strum-name {
+    text-align: center;
   }
 
   .stop-button {

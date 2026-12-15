@@ -2,6 +2,7 @@ import { useRef, type CSSProperties, type PointerEvent } from 'react';
 import { strumKeyLabel } from '../input/keymap';
 import { STRUM_ZONES, noteName, strumNotes } from '../music/theory';
 import { useInstrumentState, useServices } from './context';
+import type { PlateGuide } from './overlay';
 import { capturePointer } from './pointer';
 
 const ZONES = Array.from({ length: STRUM_ZONES }, (_, z) => z);
@@ -9,8 +10,9 @@ const ZONES = Array.from({ length: STRUM_ZONES }, (_, z) => z);
 /**
  * The strumplate: 12 zones, lowest note at the bottom (or the left, when laid out horizontally).
  * Press a zone to pluck it; drag across zones with a mouse or one or more fingers to strum.
+ * With a `guide` (a piece open in the library) every zone also says which part of the chord it plays.
  */
-export function Strumplate() {
+export function Strumplate({ guide = null }: { guide?: PlateGuide | null }) {
   const { instrument, engine } = useServices();
   const state = useInstrumentState();
   const plateRef = useRef<HTMLDivElement>(null);
@@ -50,6 +52,10 @@ export function Strumplate() {
       className="strumplate"
       role="group"
       aria-label="Strumplate: drag across it to strum, or press keys 1 to ="
+      aria-description={guide ? guide.description : undefined}
+      data-guide={guide ? true : undefined}
+      data-role={guide?.role}
+      data-preview={guide?.preview || undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -61,22 +67,31 @@ export function Strumplate() {
     >
       {ZONES.map((z) => {
         const midi = notes[z] ?? 0;
+        const tone = guide?.notes[z];
         return (
           <div
             key={z}
             className="strum-zone"
             data-held={state.heldZones[z] || undefined}
+            data-root={tone?.degree === 'R' || undefined}
             style={{ '--zone': z } as CSSProperties}
-            title={noteName(midi)}
+            title={noteName(tone?.midi ?? midi)}
           >
             {/* Re-keyed on every pluck so the flash animation restarts. */}
             {(state.plucks[z] ?? 0) > 0 && <span key={state.plucks[z]} className="strum-pluck" />}
             <span className="strum-key" aria-hidden="true">
               {strumKeyLabel(z)}
             </span>
-            <span className="strum-note" aria-hidden="true">
-              {noteName(midi)}
-            </span>
+            {tone ? (
+              <span className="strum-tone" aria-hidden="true">
+                <span className="strum-degree">{guide.mode === 'theory' ? tone.degree : tone.plain}</span>
+                <span className="strum-name">{tone.name}</span>
+              </span>
+            ) : (
+              <span className="strum-note" aria-hidden="true">
+                {noteName(midi)}
+              </span>
+            )}
           </div>
         );
       })}
