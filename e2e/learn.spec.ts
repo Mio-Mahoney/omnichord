@@ -121,21 +121,55 @@ test('clicking a chart chord jumps the guide to it', async ({ page }) => {
   await expect(page.locator('.practice-count')).toHaveText('5 / 8');
 });
 
-test('a progression is drawn on the buttons with its numerals, roles and notes', async ({ page }) => {
+test('a progression is drawn on the real buttons with its numerals, roles and steps', async ({ page }) => {
   await openLibrary(page, '#/learn/progressions/pop');
-  await expect(page.getByRole('img', { name: /^Path on the buttons:/ })).toHaveAccessibleName(
-    'Path on the buttons: I (C), then V (G), then vi (Am), then IV (F).',
+  const marked = page.locator('.chord-button[data-marked]');
+  await expect(marked).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'C Major (key R)' })).toHaveAccessibleDescription(
+    'I, Home, step 1',
   );
+  await expect(page.getByRole('button', { name: 'G Major (key T)' })).toHaveAccessibleDescription(
+    'V, Tension, step 2',
+  );
+  await expect(page.getByRole('button', { name: 'A Minor (key J)' })).toHaveAttribute('data-role', 'home');
+  await expect(page.getByRole('button', { name: 'F Major (key E)' })).toHaveAttribute('data-role', 'away');
+  // The step strip stays pinned in the practice bar.
+  await expect(page.getByRole('list', { name: 'Steps' }).getByRole('button')).toHaveText([
+    '1I',
+    '2V',
+    '3vi',
+    '4IV',
+  ]);
+  // The strumplate names the notes of the chord it plays.
+  await expect(page.locator('.strum-zone').first().locator('.strum-tone')).toHaveText('5thG');
+
+  // Pointing at a step previews its chord on the buttons and strumplate without playing it.
+  await page.getByRole('button', { name: 'Step 4: IV, F' }).hover();
+  await expect(page.getByRole('button', { name: 'F Major (key E)' })).toHaveAttribute('data-preview', 'true');
+  await expect(page.locator('.strumplate')).toHaveAttribute('data-preview', 'true');
+  await expect(page.locator('.strum-zone').first().locator('.strum-name')).toHaveText('A');
+  expect(await sounding(page)).toBeNull();
+
+  // Pressing a marked button still plays it, and the guide moves on.
+  await page.mouse.move(0, 0);
+  await page.getByRole('button', { name: 'C Major (key R)' }).click();
+  await expect(next(page)).toHaveText('G');
+  await expect(page.locator('.chord-button-steps [data-current]')).toHaveText('2');
+
+  // Clicking a chord card moves the guide to it, and its buttons glow on the instrument.
   const cards = page.locator('.chord-card');
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(1)).toHaveAccessibleName('V, G: Tension. Press T. Notes G B D.');
-  await expect(cards.first()).toHaveAttribute('aria-current', 'step');
-
-  // Clicking a chord card moves the guide to it, and its buttons glow on the instrument.
   await cards.nth(2).click();
   await expect(next(page)).toHaveText('Am');
   await expect(target(page)).toHaveAccessibleName('A Minor (key J)');
   await expect(cards.nth(2)).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('.instrument')).toBeInViewport();
+
+  // Closing the library takes the marks off the instrument.
+  await page.getByRole('link', { name: 'Close', exact: true }).click();
+  await expect(marked).toHaveCount(0);
+  await expect(page.locator('.strum-tone')).toHaveCount(0);
 });
 
 test('chords can be explained in plain words or music theory, and the choice is kept', async ({ page }) => {
@@ -154,6 +188,10 @@ test('chords can be explained in plain words or music theory, and the choice is 
     'minor 7th',
   ]);
   await expect(page.locator('.harmony-why p')).toContainText('guide-tone line');
+  await expect(page.getByRole('button', { name: 'D Minor (key H)' })).toHaveAccessibleDescription(
+    'ii7, Subdominant function, step 1',
+  );
+  await expect(page.getByRole('button', { name: 'D Minor (key H)' }).locator('sup')).toHaveText('S');
   // Chord keys still play the instrument after clicking the switch.
   await page.keyboard.down('KeyH');
   await page.keyboard.down('KeyN');
@@ -166,11 +204,24 @@ test('chords can be explained in plain words or music theory, and the choice is 
   await expect(page.getByRole('button', { name: 'Music theory' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('a song marks its chords on the key map without a path', async ({ page }) => {
+test('a song marks its chords on the buttons without step numbers', async ({ page }) => {
   await openLibrary(page, '#/learn/songs/amazing-grace');
-  await expect(page.getByRole('img', { name: /^Chords of the song on the buttons:/ })).toHaveAccessibleName(
-    'Chords of the song on the buttons: G, C, D, G7.',
-  );
+  await expect(page.locator('.chord-button[data-marked]')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'G 7th (key B)' })).toHaveAccessibleDescription('I7, Colour');
+  await expect(page.locator('.chord-button-steps')).toHaveCount(0);
+  // C, left on the strumplate from free play, is not the step being played, so the strumplate shows
+  // the next chord, G, ahead; once G is played it shows G as played.
+  await expect(page.locator('.strumplate')).toHaveAccessibleDescription('Showing G (I): G B D');
+  await page.keyboard.press('KeyT');
+  await expect(page.locator('.strumplate')).toHaveAccessibleDescription('Plays G (I): G B D');
   await expect(page.locator('.chord-card')).toHaveCount(4);
   await expect(page.locator('.chart-chip').first()).toContainText('I');
+  // The Andalusian cadence has no C, so until one of its chords is held the next one is shown ahead.
+  await page.evaluate(() => {
+    window.location.hash = '#/learn/progressions/andalusian';
+  });
+  await expect(page.locator('.strumplate')).toHaveAttribute('data-preview', 'true');
+  await expect(page.locator('.strumplate')).toHaveAccessibleDescription('Showing Am (i): A C E');
+  await page.keyboard.press('KeyJ');
+  await expect(page.locator('.strumplate')).not.toHaveAttribute('data-preview');
 });

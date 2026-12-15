@@ -1,5 +1,7 @@
 import type { CSSProperties, PointerEvent } from 'react';
 import { chordKeyLabel } from '../input/keymap';
+import type { Role } from '../library/harmony';
+import type { ButtonMark } from '../library/overlay';
 import {
   ROOTS,
   ROWS,
@@ -11,18 +13,28 @@ import {
   type ChordButton,
 } from '../music/theory';
 import { useInstrumentState, useServices } from './context';
+import { roleLabel } from './explain';
+import type { Overlay } from './overlay';
 import { capturePointer } from './pointer';
 
 /**
  * The 27 chord buttons: columns of roots, rows of major / minor / 7th, staggered like the instrument.
- * `target` marks the buttons of the chord to play next while practising from the library.
+ * `target` marks the buttons of the chord to play next while practising from the library, and
+ * `overlay` draws the open piece on them: each chord's numeral and role, and the steps it comes at.
  */
-export function ChordButtons({ target = null }: { target?: Chord | null }) {
+export function ChordButtons({
+  target = null,
+  overlay = null,
+}: {
+  target?: Chord | null;
+  overlay?: Overlay | null;
+}) {
   const { instrument, engine } = useServices();
   const state = useInstrumentState();
   const sounding = state.soundingChord;
   const litRows = sounding ? rowsForQuality(sounding.quality) : [];
   const targetRows = target ? rowsForQuality(target.quality) : [];
+  const previewRows = overlay?.preview ? rowsForQuality(overlay.preview.chord.quality) : [];
   // Columns are labelled with the key they sound in, so a transposed instrument reads true.
   const { transpose } = state.settings;
 
@@ -44,6 +56,7 @@ export function ChordButtons({ target = null }: { target?: Chord | null }) {
       role="group"
       aria-label="Chord buttons"
       data-locked={state.chordsFollowLoop || undefined}
+      data-overlay={overlay ? true : undefined}
       aria-describedby={state.chordsFollowLoop ? 'chords-locked' : undefined}
     >
       {state.chordsFollowLoop && (
@@ -66,6 +79,8 @@ export function ChordButtons({ target = null }: { target?: Chord | null }) {
             const held = state.heldButtons.has(buttonId(button));
             const lit = sounding?.root === root && litRows.includes(row);
             const targeted = target?.root === root && targetRows.includes(row);
+            const previewed = overlay?.preview?.chord.root === root && previewRows.includes(row);
+            const marks = overlay?.marks.get(buttonId(button));
             const key = chordKeyLabel(button);
             return (
               <button
@@ -76,8 +91,12 @@ export function ChordButtons({ target = null }: { target?: Chord | null }) {
                 data-held={held || undefined}
                 data-lit={lit || undefined}
                 data-target={targeted || undefined}
+                data-marked={marks ? true : undefined}
+                data-role={marks?.[0]?.role}
+                data-preview={previewed || undefined}
                 aria-pressed={held}
                 aria-label={`${displayRoot(root, transpose)} ${ROW_LABEL[row]} (key ${key})`}
+                aria-description={marks && overlay ? describeMarks(marks, overlay) : undefined}
                 onPointerDown={(e) => {
                   onPointerDown(e, button);
                 }}
@@ -89,6 +108,7 @@ export function ChordButtons({ target = null }: { target?: Chord | null }) {
                 }}
               >
                 <span className="chord-button-key">{key}</span>
+                {marks && overlay && <ButtonMarks marks={marks} overlay={overlay} />}
               </button>
             );
           })}
@@ -96,4 +116,45 @@ export function ChordButtons({ target = null }: { target?: Chord | null }) {
       ))}
     </div>
   );
+}
+
+/** Function letters for the theory view: tonic, subdominant, dominant. Borrowed chords get none. */
+const ROLE_LETTER: Readonly<Record<Role, string>> = { home: 'T', away: 'S', tension: 'D', colour: '' };
+
+function ButtonMarks({ marks, overlay }: { marks: readonly ButtonMark[]; overlay: Overlay }) {
+  const steps = overlay.showSteps ? [...new Set(marks.flatMap((m) => m.steps))].sort((a, b) => a - b) : [];
+  return (
+    <>
+      <span className="chord-button-mark" aria-hidden="true">
+        {marks.map((m, i) => (
+          <span key={m.numeral} data-role={m.role}>
+            {i > 0 && ' / '}
+            {m.numeral}
+            {overlay.mode === 'theory' && ROLE_LETTER[m.role] && <sup>{ROLE_LETTER[m.role]}</sup>}
+          </span>
+        ))}
+      </span>
+      {steps.length > 0 && (
+        <span className="chord-button-steps" aria-hidden="true">
+          {steps.map((s, i) => (
+            <span key={s} data-current={s === overlay.current || undefined}>
+              {i > 0 && '·'}
+              {s + 1}
+            </span>
+          ))}
+        </span>
+      )}
+    </>
+  );
+}
+
+function describeMarks(marks: readonly ButtonMark[], overlay: Overlay): string {
+  return marks
+    .map((m) => {
+      const steps = overlay.showSteps
+        ? `, step${m.steps.length > 1 ? 's' : ''} ${m.steps.map((s) => s + 1).join(' and ')}`
+        : '';
+      return `${m.numeral}, ${roleLabel(m.role, overlay.mode)}${steps}`;
+    })
+    .join('; ');
 }
