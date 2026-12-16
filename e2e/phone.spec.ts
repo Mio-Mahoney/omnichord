@@ -1,8 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { harpNotes, openInstrument } from './helpers';
+import { bypassSmallScreenNotice, harpNotes, openInstrument } from './helpers';
 
-// A phone held upright: the strumplate lies across the page and the lesson cards stack.
+// A phone held upright: the strumplate lies across the page and the lesson cards stack. These tests
+// are of that layout, which visitors do not reach yet: a notice asks them to come back on a computer.
 test.use({ viewport: { width: 375, height: 812 } });
+
+test.beforeEach(async ({ page }) => {
+  await bypassSmallScreenNotice(page);
+});
 
 const EXPLAIN_KEY = 'online-omnichord:learn-explain:v1';
 const MODES = ['plain', 'theory'] as const;

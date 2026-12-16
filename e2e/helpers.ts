@@ -53,6 +53,16 @@ declare global {
   }
 }
 
+/**
+ * Skips the notice a phone-sized screen gets in place of the app ("not ready for phones yet"), for
+ * tests of the phone layout itself (see smallScreen.ts). Call before the page loads.
+ */
+export async function bypassSmallScreenNotice(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('online-omnichord:small-screen-bypass:v1', '1');
+  });
+}
+
 /** Opens the instrument with Web Audio instrumented and waits until every sample is loaded. */
 export async function openInstrument(page: Page): Promise<void> {
   await page.addInitScript(() => {
