@@ -16,6 +16,7 @@ export default tseslint.config(
       'public',
       'desktop/release',
       'desktop/test-results',
+      '.wrangler',
     ],
   },
   {

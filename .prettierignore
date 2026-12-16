@@ -12,3 +12,4 @@ desktop/test-results
 src/audio/sampleManifest.json
 Omnichord.gif
 .impeccable/hook.cache.json
+.wrangler

@@ -9,6 +9,7 @@ backend, and after the first visit it works fully offline (installable as an app
 
 This is a personal, modified copy of [arcticmatt/online-omnichord](https://github.com/arcticmatt/online-omnichord)
 (the source of onlineomnichord.com). The original author recorded the sound samples on an OM-27.
+The web version is published at https://omnichord.miio.dev. See Credits in the app's info page.
 [Omnichord.gif](Omnichord.gif) shows the original version.
 
 ## Playing
@@ -90,6 +91,27 @@ sound is cached and it keeps working without a connection.
 
 To use the build inside another wrapper (such as a local macOS app that serves a folder over a
 local HTTP server), copy the contents of `dist/` into the folder it serves.
+
+## Web version (Cloudflare)
+
+The public web version runs on Cloudflare Workers as static files only (no server code), set up
+by [wrangler.jsonc](wrangler.jsonc). Cloudflare's Git integration builds every push to `master`
+with `npm run build` and publishes `dist/` with `npx wrangler deploy`; pushes to other branches get
+a preview address. [public/\_headers](public/_headers) lets browsers cache the hashed files in
+`assets/` for a year, while `index.html`, the service worker and the samples are rechecked on
+each visit so updates reach players.
+
+To try the Cloudflare setup locally (http://localhost:8787):
+
+```bash
+npm run build && npx wrangler dev
+```
+
+To deploy by hand instead of from GitHub (asks you to sign in to Cloudflare once):
+
+```bash
+npm run deploy
+```
 
 ## Standalone app
 

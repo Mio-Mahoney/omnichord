@@ -21,3 +21,6 @@ npm-debug.log*
 *.swp
 *.swo
 *.tmp
+
+# Cloudflare (wrangler) local state
+.wrangler
