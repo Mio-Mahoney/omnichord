@@ -1,8 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openInstrument, sounding } from './helpers';
+import { bypassSmallScreenNotice, openInstrument, sounding } from './helpers';
 
 // The instrument, the library under it and the instructions share one scrolling page. Changing view
 // has to bring the new view on screen and move keyboard focus to it.
+
+// The phone widths here test the layout behind the notice that phone visitors get for now.
+test.beforeEach(async ({ page }) => {
+  await bypassSmallScreenNotice(page);
+});
 
 const SIZES = [
   { name: 'phone', viewport: { width: 375, height: 812 } },

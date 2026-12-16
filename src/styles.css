@@ -927,6 +927,36 @@ a:focus-visible {
   font-weight: 600;
 }
 
+/* ---- Small-screen notice ----------------------------------------------------------------------- */
+
+.small-screen-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 100dvh;
+  padding: 28px 24px;
+  line-height: 1.55;
+  text-align: center;
+  user-select: text;
+}
+
+.small-screen-notice h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.small-screen-notice p {
+  max-width: 30em;
+  margin: 0;
+}
+
+.small-screen-notice-hint {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+
 /* ---- Learning library ------------------------------------------------------------------------ */
 
 .chord-button[data-target] {
