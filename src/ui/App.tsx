@@ -3,6 +3,7 @@ import { parseLearnRoute } from '../library/route';
 import { Info } from './Info';
 import { Omnichord } from './Omnichord';
 import { stopAll, useServices } from './context';
+import { useViewScroll } from './useViewScroll';
 
 function subscribeHash(listener: () => void) {
   window.addEventListener('hashchange', listener);
@@ -19,6 +20,7 @@ export function App() {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash);
   const services = useServices();
   const showInfo = hash === '#/info';
+  const learn = showInfo ? null : parseLearnRoute(hash);
 
   useEffect(() => {
     document.title = showInfo ? 'Online Omnichord: instructions' : 'Online Omnichord';
@@ -26,5 +28,7 @@ export function App() {
     if (showInfo) stopAll(services);
   }, [showInfo, services]);
 
-  return showInfo ? <Info /> : <Omnichord learn={parseLearnRoute(hash)} />;
+  useViewScroll(showInfo, learn);
+
+  return showInfo ? <Info /> : <Omnichord learn={learn} />;
 }

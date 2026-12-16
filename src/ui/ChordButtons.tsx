@@ -1,5 +1,6 @@
 import type { CSSProperties, PointerEvent } from 'react';
 import { chordKeyLabel } from '../input/keymap';
+import { USUAL_SPELLING, columnName, type Spelling } from '../library/chart';
 import type { Role } from '../library/harmony';
 import type { ButtonMark } from '../library/overlay';
 import {
@@ -7,7 +8,6 @@ import {
   ROWS,
   ROW_LABEL,
   buttonId,
-  displayRoot,
   rowsForQuality,
   type Chord,
   type ChordButton,
@@ -21,13 +21,16 @@ import { capturePointer } from './pointer';
  * The 27 chord buttons: columns of roots, rows of major / minor / 7th, staggered like the instrument.
  * `target` marks the buttons of the chord to play next while practising from the library, and
  * `overlay` draws the open piece on them: each chord's numeral and role, and the steps it comes at.
+ * `spelling` names the columns as the open piece names its chords (G♯ in B major, not A♭).
  */
 export function ChordButtons({
   target = null,
   overlay = null,
+  spelling = USUAL_SPELLING,
 }: {
   target?: Chord | null;
   overlay?: Overlay | null;
+  spelling?: Spelling;
 }) {
   const { instrument, engine } = useServices();
   const state = useInstrumentState();
@@ -66,7 +69,7 @@ export function ChordButtons({
       )}
       <div className="chord-roots" aria-hidden="true">
         {ROOTS.map((root) => (
-          <span key={root}>{displayRoot(root, transpose)}</span>
+          <span key={root}>{columnName(root, transpose, spelling)}</span>
         ))}
       </div>
       {ROWS.map((row, rowIndex) => (
@@ -95,7 +98,7 @@ export function ChordButtons({
                 data-role={marks?.[0]?.role}
                 data-preview={previewed || undefined}
                 aria-pressed={held}
-                aria-label={`${displayRoot(root, transpose)} ${ROW_LABEL[row]} (key ${key})`}
+                aria-label={`${columnName(root, transpose, spelling)} ${ROW_LABEL[row]} (key ${key})`}
                 aria-description={marks && overlay ? describeMarks(marks, overlay) : undefined}
                 onPointerDown={(e) => {
                   onPointerDown(e, button);
@@ -128,8 +131,8 @@ function ButtonMarks({ marks, overlay }: { marks: readonly ButtonMark[]; overlay
       <span className="chord-button-mark" aria-hidden="true">
         {marks.map((m, i) => (
           <span key={m.numeral} data-role={m.role}>
-            {i > 0 && ' / '}
-            {m.numeral}
+            {i > 0 && <span className="chord-button-mark-or"> / </span>}
+            <Numeral numeral={m.numeral} />
             {overlay.mode === 'theory' && ROLE_LETTER[m.role] && <sup>{ROLE_LETTER[m.role]}</sup>}
           </span>
         ))}
@@ -144,6 +147,21 @@ function ButtonMarks({ marks, overlay }: { marks: readonly ButtonMark[]; overlay
           ))}
         </span>
       )}
+    </>
+  );
+}
+
+/**
+ * A numeral with its chord type apart ("I" and "maj7"), so a narrow button can set the type smaller
+ * under the degree instead of letting it run into the next column.
+ */
+function Numeral({ numeral }: { numeral: string }) {
+  const match = /^([♭♯]?[IViv]+)(.*)$/.exec(numeral);
+  if (!match?.[2]) return numeral;
+  return (
+    <>
+      {match[1]}
+      <span className="chord-button-mark-type">{match[2]}</span>
     </>
   );
 }

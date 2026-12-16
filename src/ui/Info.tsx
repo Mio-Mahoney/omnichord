@@ -5,7 +5,7 @@ export function Info() {
   return (
     <main className="info">
       <header>
-        <h1>The real thing is way more fun</h1>
+        <h1 tabIndex={-1}>The real thing is way more fun</h1>
         <p>But if you want to use this, here is how.</p>
         <a className="info-back" href="#/">
           ← Back to the instrument

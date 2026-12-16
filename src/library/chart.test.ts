@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  USUAL_SPELLING,
   chartBars,
+  columnName,
   fitTranspose,
   guideSteps,
   keySpelling,
@@ -9,6 +11,7 @@ import {
   parseNumeralChart,
   parseSymbolChart,
   parseToken,
+  pitchName,
   soundingName,
   toButtonChord,
   toSoundingChord,
@@ -84,9 +87,33 @@ describe('charts', () => {
     expect(soundingName(gSharpMinor, keySpelling(11, false))).toBe('G♯m'); // B major
     expect(soundingName(gSharpMinor, keySpelling(3, false))).toBe('A♭m'); // E♭ major
     expect(soundingName(gSharpMinor)).toBe('A♭m');
-    expect(keySpelling(4, true)).toBe('sharps'); // E minor, like G major
-    expect(keySpelling(7, true)).toBe('flats'); // G minor, like B♭ major
-    expect(keySpelling(9, true)).toBe('usual'); // A minor, like C major
+    expect(keySpelling(4, true)).toBe(keySpelling(7, false)); // E minor, like G major
+    expect(keySpelling(7, true)).toBe(keySpelling(10, false)); // G minor, like B♭ major
+    expect(keySpelling(9, true)).toBe(USUAL_SPELLING); // A minor, like C major
+  });
+
+  it('name every note for the key around it', () => {
+    const names = (tonic: number, minor = false) => keySpelling(tonic, minor).join(' ');
+    expect(names(0)).toBe('C D♭ D E♭ E F F♯ G A♭ A B♭ B');
+    // G major has one sharp, and its borrowed chords are still E♭ and B♭.
+    expect(names(7)).toBe('C C♯ D E♭ E F F♯ G A♭ A B♭ B');
+    expect(names(11)).toBe('C C♯ D D♯ E F F♯ G G♯ A A♯ B'); // B major
+    expect(names(3)).toBe('C D♭ D E♭ E F G♭ G A♭ A B♭ B'); // E♭ major
+    // No E♯, B♯, C♭ or F♭, and no double accidentals, in any key: the plain name is used instead.
+    for (let pc = 0; pc < 12; pc++)
+      for (const minor of [false, true])
+        for (const name of keySpelling(pc, minor)) expect(name).toMatch(/^([ACDFG][♯♭]?|[EB]♭?)$/);
+    expect(pitchName(8, keySpelling(8, true))).toBe('G♯'); // G♯ minor, not A♭ minor
+    expect(pitchName(6)).toBe('F♯');
+  });
+
+  it('name the button columns for the key they sound in', () => {
+    // The A column a tone up sounds B; the E♭ column sounds F, and a semitone down D.
+    expect(columnName('A', 2)).toBe('B');
+    expect(columnName('Eb', -1)).toBe('D');
+    // I'm Yours in B major: the column for vi reads G♯, as the guide names the chord.
+    expect(columnName('A', -1, keySpelling(11, false))).toBe('G♯');
+    expect(columnName('A', -1)).toBe('A♭');
   });
 
   it('put numerals in a key', () => {

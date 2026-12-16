@@ -191,23 +191,68 @@ export function chartBars(steps: readonly ChartStep[]): number {
   return steps.reduce((sum, s) => sum + s.bars, 0);
 }
 
-/** How a key spells its black-key notes: as sharps, as flats, or as the app usually names them. */
-export type Spelling = 'sharps' | 'flats' | 'usual';
+/**
+ * How a key names the 12 pitch classes: one name per pitch class, C first. Every key reads the notes
+ * around it on the line of fifths, so B major has G♯ where E♭ major has A♭, and G major still has the
+ * E♭ and B♭ of its borrowed chords.
+ */
+export type Spelling = readonly string[];
 
-const SHARP_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'] as const;
-const FLAT_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'] as const;
+const FIFTHS_LETTERS = 'FCGDAEB';
 
-/** Sharp keys (G, D, A, E, B, F♯ major and their relative minors) spell with sharps, flat keys with flats. */
+/** Position of a pitch class on the line of fifths, from -5 (D♭) through 0 (C) to 6 (F♯). */
+function fifthsFromC(pc: number): number {
+  const fifths = (pitchClass(pc) * 7) % 12;
+  return fifths > 6 ? fifths - 12 : fifths;
+}
+
+/** The note at a position on the line of fifths (0 is C, 1 is G, -1 is F), or null past one accidental. */
+function fifthsName(position: number): string | null {
+  const index = position + 1;
+  const accidentals = Math.floor(index / 7);
+  const letter = FIFTHS_LETTERS[index - accidentals * 7] ?? '?';
+  if (accidentals === 0) return letter;
+  if (accidentals === 1) return `${letter}♯`;
+  if (accidentals === -1) return `${letter}♭`;
+  return null;
+}
+
+/** Names that are right on paper but that a learner would not look for on the buttons. */
+const UNFAMILIAR = new Set(['E♯', 'B♯', 'C♭', 'F♭']);
+
+function spell(majorTonic: number): Spelling {
+  const home = fifthsFromC(majorTonic);
+  return Array.from({ length: 12 }, (_, pc) => {
+    // From the key's ♭II (five fifths below its tonic) up to its ♯IV (six above).
+    const name = fifthsName(home + fifthsFromC(pc - majorTonic));
+    return name === null || UNFAMILIAR.has(name) ? keyName(pc) : name;
+  });
+}
+
+const SPELLINGS: readonly Spelling[] = Array.from({ length: 12 }, (_, pc) => spell(pc));
+
+/** The names the app uses outside any key: those of C major. */
+export const USUAL_SPELLING: Spelling = SPELLINGS[0] ?? [];
+
+/**
+ * The spelling of a key. A minor key spells like its relative major. The tonics themselves are named
+ * as the app names them everywhere (D♭, E♭, F♯, A♭ and B♭ major).
+ */
 export function keySpelling(tonic: number, minor: boolean): Spelling {
-  const major = pitchClass(minor ? tonic + 3 : tonic);
-  if ([7, 2, 9, 4, 11, 6].includes(major)) return 'sharps';
-  if ([5, 10, 3, 8, 1].includes(major)) return 'flats';
-  return 'usual';
+  return SPELLINGS[pitchClass(minor ? tonic + 3 : tonic)] ?? USUAL_SPELLING;
+}
+
+/** A pitch class named for a key, e.g. "G♯" in B major and "A♭" in E♭ major. */
+export function pitchName(pc: number, spelling: Spelling = USUAL_SPELLING): string {
+  return spelling[pitchClass(pc)] ?? '?';
 }
 
 /** The chord's name as it sounds, e.g. "F♯m", spelled for its key. */
-export function soundingName(chord: SoundingChord, spelling: Spelling = 'usual'): string {
-  const pc = pitchClass(chord.pitchClass);
-  const root = spelling === 'sharps' ? SHARP_NAMES[pc] : spelling === 'flats' ? FLAT_NAMES[pc] : keyName(pc);
-  return `${root ?? '?'}${QUALITY_SUFFIX[chord.quality]}`;
+export function soundingName(chord: SoundingChord, spelling: Spelling = USUAL_SPELLING): string {
+  return `${pitchName(chord.pitchClass, spelling)}${QUALITY_SUFFIX[chord.quality]}`;
+}
+
+/** The key a button column sounds in at a transpose, named for a key. */
+export function columnName(root: Root, transpose: number, spelling: Spelling = USUAL_SPELLING): string {
+  return pitchName(ROOT_PITCH_CLASS[root] + transpose, spelling);
 }

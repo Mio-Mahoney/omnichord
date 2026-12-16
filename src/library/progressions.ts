@@ -1,5 +1,6 @@
 // Chord progressions to learn and freestyle over. Charts are Roman numerals relative to `key`
-// (syntax in chart.ts), so every progression can be played in any key. To add one, append an object;
+// (syntax in chart.ts), so every progression can be played in any key. Copy that names a note or
+// chord does it with a placeholder such as {5} or {vi} (see explanation.ts), so it stays true in every key. To add one, append an object;
 // library.test.ts checks that it parses and fits the chord buttons.
 
 import type { Progression } from './library';
@@ -16,9 +17,9 @@ export const PROGRESSIONS: readonly Progression[] = [
       'Four chords behind a huge number of pop and rock songs. It sounds finished on its own, so it loops forever without getting stale.',
     why: {
       plain:
-        "Home, then the chord of tension, then home's sad twin, then away. Every chord shares notes with the next one, and the last chord, IV, leads straight back to I, so the loop never feels finished or stuck. On the buttons, I, V and IV are three neighbouring major columns, and vi is three columns right of I on the minor row.",
+        "Home, then the chord of tension, then home's sad twin, then away. Shared notes smooth the second half: {vi} and {IV} have two notes in common ({6} and {1}), and {IV} keeps the {1} as it leads straight back to {I}, so the loop never feels finished or stuck. On the buttons, I, V and IV are three neighbouring major columns, and vi is three columns right of I on the minor row.",
       theory:
-        "I and vi are both tonic-function chords (vi shares two of I's three notes), and IV is the subdominant, so the loop runs T-D-T-S and the IV-I return is a plagal motion. Starting on I and passing through V gives the loop its confident, settled sound. On the button columns, which run in fifths, the roots C-G-A-F stay inside the key's six-chord block.",
+        "I and vi are both tonic-function chords (vi shares two of I's three notes), and IV is the subdominant, so the loop runs T-D-T-S and the IV-I return is a plagal motion. Starting on I and passing through V gives the loop its confident, settled sound. On the button columns, which run in fifths, the roots {1}-{5}-{6}-{4} stay inside the key's six-chord block.",
     },
     tips: [
       'Start with one strum per chord, slowly, from the lowest zone to the highest. Then try two strums per chord, one down and one up.',
@@ -81,7 +82,7 @@ export const PROGRESSIONS: readonly Progression[] = [
       plain:
         'Each chord pulls toward the next one: vi to ii to V to I. That chain of pulls is what makes it sound like it is always heading home.',
       theory:
-        'Every root falls a perfect fifth (A-D-G-C): a chain of descending fifths, the strongest root motion in tonal harmony. ii is a pre-dominant, V7 the dominant whose tritone (B-F) resolves inward to C-E. On the buttons each step is one column to the left.',
+        'After the opening I, every root falls a perfect fifth ({6}-{2}-{5}-{1}): a chain of descending fifths, the strongest root motion in tonal harmony. ii is a pre-dominant, V7 the dominant whose tritone ({7}-{4}) resolves inward to {1}-{3}. On the buttons, I to vi jumps three columns to the right, then every change steps one column to the left until the loop is home again.',
     },
     tips: [
       'Hold minor and 7th together on the vi and ii chords to turn them into minor 7ths for a smoother, jazzier sound.',
@@ -121,7 +122,7 @@ export const PROGRESSIONS: readonly Progression[] = [
       'Twelve bars that repeat round and round: four of I, two of IV, two of I, then V, IV, I and a V to turn around. The 7th chords give the blues its bite.',
     why: {
       plain:
-        'Twelve bars that move home, away, home, then tension and back. The 7th chords add a rough note to every chord, and the change from IV back to I in bar 10 is what gives the blues its weary, satisfied sound.',
+        'Twelve bars that move home, away, home, then tension and back. The 7th chords add a rough note to every chord. The tension chord, V, arrives in bar 9, but instead of going straight home it steps down to IV in bar 10, and I only returns in bar 11. That roundabout way back is what gives the blues its weary, satisfied sound.',
       theory:
         'All three chords are dominant sevenths: the ♭7 is a blue note borrowed from the minor pentatonic, so I7 and IV7 are not leading anywhere, they are colour. The form is three four-bar phrases: tonic, subdominant-tonic, and dominant-subdominant-tonic, with a V7 turnaround into the repeat.',
     },
@@ -145,7 +146,7 @@ export const PROGRESSIONS: readonly Progression[] = [
       plain:
         'Away, tension, home: the shortest complete trip a key can make. Each chord is one button column to the left of the last, so the whole cadence walks leftward along the instrument.',
       theory:
-        'Pre-dominant, dominant, tonic, with roots falling in fifths. In ii7-V7-Imaj7 the 7th of each chord steps down to the 3rd of the next (C to B, F to E), the guide-tone line that makes jazz voice leading so smooth.',
+        'Pre-dominant, dominant, tonic, with roots falling in fifths. In ii7-V7-Imaj7 the 7th of each chord steps down to the 3rd of the next ({1} to {7}, {4} to {3}), the guide-tone line that makes jazz voice leading so smooth.',
     },
     tips: [
       'ii7 is minor + 7th held together, V7 is the 7th button, Imaj7 is major + 7th held together.',
@@ -166,7 +167,7 @@ export const PROGRESSIONS: readonly Progression[] = [
       plain:
         "A minor home chord, then three steps down: each chord's bottom note is one step lower than the last, ending on a major chord that pulls hard back to the minor home.",
       theory:
-        'i-♭VII-♭VI-V descends the Phrygian tetrachord (A-G-F-E) in the bass. The final V is major, borrowed from harmonic minor, so its G♯ leading tone resolves up to A and restarts the loop.',
+        'i-♭VII-♭VI-V descends the Phrygian tetrachord ({1}-{b7}-{b6}-{5}) in the bass. The final V is major, borrowed from harmonic minor, so its {7} leading tone resolves up to {1} and restarts the loop.',
     },
     tips: [
       'Strum each chord quickly from high to low for a flamenco-style rasgueado.',
@@ -185,9 +186,9 @@ export const PROGRESSIONS: readonly Progression[] = [
       "The eight chords of Pachelbel's Canon, reused by countless songs since. The bass walks down step by step under it.",
     why: {
       plain:
-        'Eight chords with a bass that walks down one step at a time, then climbs back for the ending. Every chord shares a note with its neighbour, which is why it flows so smoothly.',
+        'Eight chords with a bass that walks down one step at a time, then climbs back for the ending. The chords come in pairs that share a note ({I} and {V}, {vi} and {iii}, {IV} and {I}), which is part of why it flows so smoothly.',
       theory:
-        'For the first six chords the roots alternate down a fourth and up a second (D-A-B-F♯-G-D), outlining a descending scale in the bass when played in first inversions. It passes through every diatonic function and ends on a half cadence (IV-V) that loops back to I.',
+        'For the first six chords the roots alternate down a fourth and up a second ({1}-{5}-{6}-{3}-{4}-{1}), outlining a descending scale in the bass when played in first inversions. It passes through every diatonic function and ends on a half cadence (IV-V) that loops back to I.',
     },
     tips: [
       'Play it slowly with no rhythm and one long strum per chord. The voice leading is so smooth it sings by itself.',
@@ -228,7 +229,7 @@ export const PROGRESSIONS: readonly Progression[] = [
       plain:
         'Two surprise chords: a major III where you expect a minor one, then IV turning minor. Changing just one note of a chord is what gives the bittersweet twist.',
       theory:
-        'III major is a secondary dominant, V of vi, though here it moves to IV instead (a deceptive resolution). iv is modal mixture from the parallel minor: its ♭6 (E♭ in G) slides down to the 5th of I, a classic tear-jerking voice leading.',
+        'III major is a secondary dominant, V of vi, though here it moves to IV instead (a deceptive resolution). iv is modal mixture from the parallel minor: its ♭6 ({b6}) slides down to the 5th of I, a classic tear-jerking voice leading.',
     },
     tips: [
       'The change from IV to iv is just one button row down. Hold it long and let the minor chord sink in.',

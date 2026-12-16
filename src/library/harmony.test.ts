@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseChordSymbol, parseToken } from './chart';
+import { keySpelling, parseChordSymbol, parseToken, type Spelling } from './chart';
 import { analyse, chordTones, isBlues, numeral } from './harmony';
 import { PROGRESSIONS, progressionPiece, pieceSteps } from './library';
 
@@ -83,16 +83,16 @@ describe('analyse', () => {
 });
 
 describe('chordTones', () => {
-  const names = (symbol: string, spelling?: 'sharps' | 'flats') =>
+  const names = (symbol: string, spelling?: Spelling) =>
     chordTones(chord(symbol), spelling).map((t) => t.name);
 
   it('spells each chord by letter', () => {
     expect(names('C')).toEqual(['C', 'E', 'G']);
-    expect(names('E', 'sharps')).toEqual(['E', 'G♯', 'B']);
-    expect(names('Ebm7', 'flats')).toEqual(['E♭', 'G♭', 'B♭', 'D♭']);
+    expect(names('E', keySpelling(4, false))).toEqual(['E', 'G♯', 'B']);
+    expect(names('Ebm7', keySpelling(1, false))).toEqual(['E♭', 'G♭', 'B♭', 'D♭']);
     expect(names('Bdim')).toEqual(['B', 'D', 'F']);
     expect(names('Caug')).toEqual(['C', 'E', 'G♯']);
-    expect(names('F#m', 'sharps')).toEqual(['F♯', 'A', 'C♯']);
+    expect(names('F#m', keySpelling(9, false))).toEqual(['F♯', 'A', 'C♯']);
   });
 
   it('names each tone plainly and as an interval', () => {

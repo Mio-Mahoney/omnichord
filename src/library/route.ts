@@ -24,8 +24,17 @@ export function parseLearnRoute(hash: string): LearnRoute | null {
   const tab = parts[1];
   if (tab !== 'basics' && tab !== 'progressions' && tab !== 'songs') return { tab: 'basics' };
   const kind = TAB_KIND[tab];
-  const id = parts[2] ? decodeURIComponent(parts[2]) : '';
+  const id = decodeSegment(parts[2] ?? '');
   return kind && id ? { tab, piece: { kind, id } } : { tab };
+}
+
+/** A path segment decoded, or empty when its percent-encoding is malformed (a mistyped or cut-off link). */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return '';
+  }
 }
 
 export function learnHref(tab: LearnTab = 'basics', id?: string): string {

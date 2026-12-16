@@ -1,5 +1,6 @@
 import { RHYTHMS } from '../audio/rhythm';
-import { chordName, formatTranspose } from '../music/theory';
+import { USUAL_SPELLING, soundingName, toSoundingChord, type Spelling } from '../library/chart';
+import { formatTranspose } from '../music/theory';
 import type { LoopPhase } from '../loop/Looper';
 import { useInstrumentState, useLoadStatus, useLooperState } from './context';
 
@@ -12,8 +13,11 @@ const LOOP_LABEL: Readonly<Record<LoopPhase, string>> = {
   overdubbing: 'DUB',
 };
 
-/** The little screen: current chord, memory, transpose, rhythm and loading state. */
-export function Display() {
+/**
+ * The little screen: current chord, memory, transpose, rhythm and loading state. `spelling` names the
+ * chord as the piece open in the library does.
+ */
+export function Display({ spelling = USUAL_SPELLING }: { spelling?: Spelling }) {
   const state = useInstrumentState();
   const status = useLoadStatus();
   const { phase } = useLooperState();
@@ -24,7 +28,7 @@ export function Display() {
   return (
     <div className="display" role="status" aria-live="polite">
       <div className="display-chord" data-dim={!sounding || undefined}>
-        {chordName(sounding ?? state.harpChord, settings.transpose)}
+        {soundingName(toSoundingChord(sounding ?? state.harpChord, settings.transpose), spelling)}
       </div>
       <div className="display-info">
         <span data-on={settings.memory || undefined}>MEM</span>

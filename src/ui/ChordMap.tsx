@@ -4,9 +4,9 @@
 
 import type { ReactNode } from 'react';
 import { chordKeyLabel } from '../input/keymap';
-import { soundingName, toButtonChord, type SoundingChord, type Spelling } from '../library/chart';
+import { columnName, soundingName, toButtonChord, type SoundingChord, type Spelling } from '../library/chart';
 import { analyse, chordTones, type Role } from '../library/harmony';
-import { ROOTS, ROWS, ROW_LABEL, displayRoot, rowsForQuality } from '../music/theory';
+import { ROOTS, ROWS, ROW_LABEL, rowsForQuality } from '../music/theory';
 import { roleLabel, type Explain } from './explain';
 
 export function ExplainSwitch({ mode, onChange }: { mode: Explain; onChange: (mode: Explain) => void }) {
@@ -99,15 +99,17 @@ const MINI_SVG_H = MINI_TOP + 2 * MINI_ROW + MINI_H + 2;
 function MiniButtons({
   pressed,
   transpose,
+  spelling,
 }: {
   pressed: { col: number; rows: readonly number[] } | null;
   transpose: number;
+  spelling: Spelling;
 }) {
   return (
     <svg className="mini-buttons" viewBox={`0 0 ${MINI_SVG_W} ${MINI_SVG_H}`} aria-hidden="true">
       {pressed && (
         <text className="mini-column" x={pressed.col * MINI_PITCH + MINI_W / 2 + 1} y={MINI_TOP - 3}>
-          {displayRoot(ROOTS[pressed.col] ?? 'C', transpose)}
+          {columnName(ROOTS[pressed.col] ?? 'C', transpose, spelling)}
         </text>
       )}
       {ROWS.map((row, r) =>
@@ -190,7 +192,7 @@ export function ChordCard(props: ChordCardProps): ReactNode {
         {current ? 'Next on the instrument' : 'Play next ↑'}
       </span>
       {mode === 'theory' && <span className="chord-card-degree">{a.degree}</span>}
-      <MiniButtons pressed={pressed} transpose={transpose} />
+      <MiniButtons pressed={pressed} transpose={transpose} spelling={spelling} />
       <span className="chord-card-press">
         {keys.length > 1 ? 'Hold' : 'Press'}{' '}
         {keys.map((k, i) => (

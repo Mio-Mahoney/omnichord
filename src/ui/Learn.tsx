@@ -4,7 +4,15 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { RHYTHMS } from '../audio/rhythm';
 import { chordKeyLabel } from '../input/keymap';
-import { keySpelling, soundingEquals, soundingName, type SoundingChord } from '../library/chart';
+import {
+  columnName,
+  keySpelling,
+  soundingEquals,
+  soundingName,
+  type SoundingChord,
+  type Spelling,
+} from '../library/chart';
+import { explainInKey } from '../library/explanation';
 import { analyse, isBlues, type Role } from '../library/harmony';
 import {
   PROGRESSIONS,
@@ -16,7 +24,7 @@ import {
   type Song,
 } from '../library/library';
 import { learnHref, pieceHref, type LearnRoute, type LearnTab } from '../library/route';
-import { ROW_LABEL, displayRoot, formatTranspose, rowsForQuality, type Chord } from '../music/theory';
+import { ROW_LABEL, formatTranspose, rowsForQuality, type Chord } from '../music/theory';
 import { ChordCard, ExplainSwitch, RoleLegend } from './ChordMap';
 import { chordId, type Explain } from './explain';
 import { showInstrument } from './showInstrument';
@@ -31,9 +39,9 @@ function chordKeys(chord: Chord): string {
 }
 
 /** "C column: Major + 7th", for screen readers and tooltips. */
-function buttonsLabel(chord: Chord, transpose: number): string {
+function buttonsLabel(chord: Chord, transpose: number, spelling: Spelling): string {
   const rows = rowsForQuality(chord.quality).map((row) => ROW_LABEL[row]);
-  return `${displayRoot(chord.root, transpose)} column, ${rows.join(' + ')} (keys ${chordKeys(chord)})`;
+  return `${columnName(chord.root, transpose, spelling)} column, ${rows.join(' + ')} (keys ${chordKeys(chord)})`;
 }
 
 function keyLabel(tonic: number, minor: boolean): string {
@@ -71,7 +79,7 @@ export function PracticeBar({
   const strip = piece.kind === 'progression' && practice.inTune && steps.length <= 12;
 
   return (
-    <section className="practice-bar" aria-label="Practice">
+    <section className="practice-bar" aria-label="Practice" tabIndex={-1}>
       <div className="practice-title">
         <b>{piece.title}</b>
         <span>{keyLabel(piece.tonic, piece.minor)}</span>
@@ -83,7 +91,10 @@ export function PracticeBar({
             {next ? soundingName(next.chord, piece.spelling) : ''}
           </span>
           {nextButtons && (
-            <span className="practice-keys" title={buttonsLabel(nextButtons, settings.transpose)}>
+            <span
+              className="practice-keys"
+              title={buttonsLabel(nextButtons, settings.transpose, piece.spelling)}
+            >
               <kbd>{chordKeys(nextButtons)}</kbd>
             </span>
           )}
@@ -202,7 +213,7 @@ export function Library({ route, practice, explain, onExplainChange, onPreview }
   return (
     <section className="library" aria-label="Learn">
       <header className="library-header">
-        <h2>Learn to play</h2>
+        <h2 tabIndex={-1}>Learn to play</h2>
         <nav className="library-tabs" aria-label="Library sections">
           {TABS.map(({ tab, label }) => (
             <a key={tab} href={learnHref(tab)} aria-current={route.tab === tab ? 'page' : undefined}>
@@ -383,6 +394,8 @@ function PieceDetail({
   const rhythmIndex = RHYTHMS.findIndex((r) => r.id === piece.feel.rhythm);
   const feelSet = settings.rhythmIndex === rhythmIndex && settings.tempo === piece.feel.tempo;
   const transpose = practice.fit ?? settings.transpose;
+  // Notes and chords named in the copy follow the chosen key.
+  const inKey = (text: string) => explainInKey(text, piece);
 
   // Index of the first chart token of every line, and the guide step each token belongs to.
   const lineStarts: number[][] = [];
@@ -444,8 +457,8 @@ function PieceDetail({
       <h3>
         {piece.title} <small>{piece.subtitle}</small>
       </h3>
-      {progression && <p className="piece-summary">{progression.summary}</p>}
-      {song?.note && <p className="library-fine">{song.note}</p>}
+      {progression && <p className="piece-summary">{inKey(progression.summary)}</p>}
+      {song?.note && <p className="library-fine">{inKey(song.note)}</p>}
       {songProgression && (
         <p>
           Built on <a href={pieceHref('progression', songProgression.id)}>{songProgression.name}</a> (
@@ -491,7 +504,7 @@ function PieceDetail({
         <div className="harmony-why">
           <h4>{progression ? 'Why it works' : 'Reading the buttons'}</h4>
           {progression ? (
-            <p>{mode === 'plain' ? progression.why.plain : progression.why.theory}</p>
+            <p>{inKey(mode === 'plain' ? progression.why.plain : progression.why.theory)}</p>
           ) : (
             <p>
               The buttons this song uses are marked on the instrument with their Roman numerals in{' '}
@@ -574,7 +587,7 @@ function PieceDetail({
           <h4>Freestyle ideas</h4>
           <ul>
             {progression.tips.map((tip) => (
-              <li key={tip}>{tip}</li>
+              <li key={tip}>{inKey(tip)}</li>
             ))}
           </ul>
           {songs.length > 0 && (
