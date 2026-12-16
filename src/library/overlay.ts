@@ -3,7 +3,14 @@
 // strumplate zone naming the note it plays and the part of the chord that note is.
 
 import { buttonId, pitchClass, rowsForQuality, strumNotes, type Chord } from '../music/theory';
-import { soundingEquals, toButtonChord, toSoundingChord, type SoundingChord, type Spelling } from './chart';
+import {
+  USUAL_SPELLING,
+  soundingEquals,
+  toButtonChord,
+  toSoundingChord,
+  type SoundingChord,
+  type Spelling,
+} from './chart';
 import { analyse, chordTones, type Role } from './harmony';
 
 export interface ButtonMark {
@@ -63,7 +70,11 @@ const DEGREE: Readonly<Record<number, string>> = {
 };
 
 /** The 12 strumplate zones, lowest first, while `chord`'s buttons are held at `transpose`. */
-export function plateNotes(chord: Chord, transpose: number, spelling: Spelling = 'usual'): PlateNote[] {
+export function plateNotes(
+  chord: Chord,
+  transpose: number,
+  spelling: Spelling = USUAL_SPELLING,
+): PlateNote[] {
   const sounding = toSoundingChord(chord, transpose);
   const tones = chordTones(sounding, spelling);
   return strumNotes(chord).map((note) => {

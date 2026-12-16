@@ -44,9 +44,12 @@ export function useKeyboard(): void {
       if (!isInstrumentKeyEvent(e)) return;
       const action = actionForCode(e.code);
       if (!action) return;
-      // Space, Enter and Escape keep their usual meaning on a control focused from the keyboard. A
-      // control that merely kept focus after a mouse click does not take them away from the instrument.
-      if (action.kind !== 'chord' && action.kind !== 'strum' && isKeyboardFocusedControl(e.target)) return;
+      // Space and Enter keep their usual meaning on a control focused from the keyboard. A control
+      // that merely kept focus after a mouse click does not take them away from the instrument.
+      // Escape always stops: it has no meaning of its own on a button, link or slider, and an open
+      // dialog (which does use it) was ruled out above.
+      const playsFromAnywhere = action.kind === 'chord' || action.kind === 'strum' || action.kind === 'stop';
+      if (!playsFromAnywhere && isKeyboardFocusedControl(e.target)) return;
       e.preventDefault();
       if (e.repeat) return; // auto-repeat must not retrigger notes
       const source = KEY_SOURCE + e.code;

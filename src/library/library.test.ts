@@ -1,3 +1,4 @@
+import { explainInKey } from './explanation';
 import { describe, expect, it } from 'vitest';
 import { RHYTHMS } from '../audio/rhythm';
 import { TEMPO_RANGE } from '../instrument/Instrument';
@@ -47,6 +48,14 @@ describe('progressions', () => {
     },
   );
 
+  it.each(PROGRESSIONS.map((p) => [p.id, p] as const))('%s is explained in every key', (_, p) => {
+    for (let shift = 0; shift < 12; shift++) {
+      const { tonic, minor } = progressionPiece(p, shift);
+      for (const text of [p.summary, p.why.plain, p.why.theory, ...p.tips])
+        expect(explainInKey(text, { tonic, minor, shift })).not.toMatch(/[{}]/);
+    }
+  });
+
   it('spells the pop progression in C and in A', () => {
     const pop = PROGRESSIONS.find((p) => p.id === 'pop');
     if (!pop) throw new Error('missing');
@@ -77,6 +86,16 @@ describe('songs', () => {
   it.each(SONGS.map((s) => [s.id, s] as const))('%s parses and fits the buttons in every key', (_, song) => {
     checkFeel(song.feel);
     for (let shift = 0; shift < 12; shift++) checkPlayable(songPiece(song, shift));
+  });
+
+  it('have notes that read in every key', () => {
+    for (const song of SONGS) {
+      if (song.note === undefined) continue;
+      for (let shift = 0; shift < 12; shift++) {
+        const { tonic, minor } = songPiece(song, shift);
+        expect(explainInKey(song.note, { tonic, minor, shift }), song.id).not.toMatch(/[{}]/);
+      }
+    }
   });
 
   it('only carry lyrics when in the public domain', () => {

@@ -26,6 +26,24 @@ describe('parseLearnRoute', () => {
     expect(parseLearnRoute('#/learn/basics/pop')).toEqual({ tab: 'basics' });
   });
 
+  it('falls back to the tab when the piece id is malformed', () => {
+    // A stray percent sign and a cut-off encoded sequence both make decodeURIComponent throw.
+    expect(parseLearnRoute('#/learn/songs/%')).toEqual({ tab: 'songs' });
+    expect(parseLearnRoute('#/learn/songs/stand-by%2')).toEqual({ tab: 'songs' });
+    expect(parseLearnRoute('#/learn/progressions/%E0%A4')).toEqual({ tab: 'progressions' });
+  });
+
+  it('decodes a valid encoded id', () => {
+    expect(parseLearnRoute('#/learn/songs/stand%2Dby%2Dme')).toEqual({
+      tab: 'songs',
+      piece: { kind: 'song', id: 'stand-by-me' },
+    });
+    expect(parseLearnRoute(pieceHref('song', 'caf\u00e9 100%'))).toEqual({
+      tab: 'songs',
+      piece: { kind: 'song', id: 'caf\u00e9 100%' },
+    });
+  });
+
   it('round-trips links', () => {
     expect(parseLearnRoute(pieceHref('song', 'let-it-be'))).toEqual({
       tab: 'songs',

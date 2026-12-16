@@ -247,7 +247,7 @@ export const SONGS: readonly Song[] = [
     feel: { rhythm: 'slowrock', tempo: 67 },
     rights: 'copyrighted',
     progression: 'pop',
-    note: 'E/G# is played as plain E.',
+    note: '{E/G#} is played as plain {E}.',
     sections: [{ name: 'Verse', lines: [{ chords: 'A E F#m D' }] }],
   },
   {
@@ -270,7 +270,7 @@ export const SONGS: readonly Song[] = [
     feel: { rhythm: 'rock', tempo: 84 },
     rights: 'copyrighted',
     progression: 'sensitive',
-    note: 'Em7, Cmaj7 and G6 are played as Em, C and G.',
+    note: '{Em7}, {Cmaj7} and {G6} are played as {Em}, {C} and {G}.',
     sections: [{ name: 'Verse and chorus', lines: [{ chords: 'Em C G D' }] }],
   },
   {
@@ -335,7 +335,7 @@ export const SONGS: readonly Song[] = [
     feel: { rhythm: 'swing', tempo: 120 },
     rights: 'copyrighted',
     progression: 'ii-v-i',
-    note: 'Am7b5 is played as Adim.',
+    note: '{Am7b5} is played as {Adim}.',
     sections: [
       { name: 'A section', lines: [{ chords: 'Cm7 F7 Bbmaj7 Ebmaj7' }, { chords: 'Adim D7 Gm*2' }] },
     ],
@@ -349,7 +349,7 @@ export const SONGS: readonly Song[] = [
     feel: { rhythm: 'swing', tempo: 120 },
     rights: 'copyrighted',
     progression: 'ii-v-i',
-    note: 'Bm7b5 is played as Bdim.',
+    note: '{Bm7b5} is played as {Bdim}.',
     sections: [
       {
         name: 'A section',
@@ -378,7 +378,7 @@ export const SONGS: readonly Song[] = [
     feel: { rhythm: 'rock', tempo: 98 },
     rights: 'copyrighted',
     progression: 'mixolydian',
-    note: 'Cadd9 is played as C.',
+    note: '{Cadd9} is played as {C}.',
     sections: [{ name: 'Whole song', lines: [{ chords: 'D*1/2 C*1/2 G' }] }],
   },
   {

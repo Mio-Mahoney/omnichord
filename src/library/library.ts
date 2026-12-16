@@ -35,7 +35,10 @@ export interface Progression {
   readonly feel: Feel;
   /** One or two sentences on what it is and where it is heard. */
   readonly summary: string;
-  /** Why it works: in plain words, and in music theory terms for the theory view. */
+  /**
+   * Why it works: in plain words, and in music theory terms for the theory view. Notes and chords are
+   * named with key-relative placeholders, `{5}` or `{vi}` (see explanation.ts).
+   */
   readonly why: { readonly plain: string; readonly theory: string };
   /** Ideas for freestyling over it on the omnichord. */
   readonly tips: readonly string[];
@@ -71,7 +74,10 @@ export interface Song {
   readonly rights: Rights;
   /** Id of the progression it is built on, if it is one from the library. */
   readonly progression?: string;
-  /** How the chart was simplified for the omnichord, or anything else worth knowing. */
+  /**
+   * How the chart was simplified for the omnichord, or anything else worth knowing. Chord names go in
+   * braces, `{E/G#}`, so they move with the key (see explanation.ts).
+   */
   readonly note?: string;
   readonly sections: readonly SongSection[];
 }

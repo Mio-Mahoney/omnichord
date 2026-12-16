@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { SoundingChord } from '../library/chart';
+import { useState } from 'react';
+import { USUAL_SPELLING, type SoundingChord } from '../library/chart';
 import { learnHref, type LearnRoute } from '../library/route';
 import { reloadWithUpdate } from '../pwa';
 import { ChordButtons } from './ChordButtons';
@@ -9,7 +9,6 @@ import { Library, PracticeBar } from './Learn';
 import { Strumplate } from './Strumplate';
 import { stopAll, usePwaState, useServices } from './context';
 import { useExplain } from './explain';
-import { showInstrument } from './showInstrument';
 import { useOverlay } from './overlay';
 import { useKeyboard } from './useKeyboard';
 import { usePractice } from './usePractice';
@@ -29,13 +28,11 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
   });
   const preview = shown.pieceKey === pieceKey ? shown.chord : null;
   const overlay = useOverlay(practice, explain, preview);
+  // The instrument names its columns and chords as the open piece does, so the two can be matched.
+  const spelling = practice?.piece.spelling ?? USUAL_SPELLING;
   const previewChord = (chord: SoundingChord | null) => {
     setShown({ pieceKey, chord });
   };
-  // Opening a piece brings the instrument into view: the piece is drawn on its buttons.
-  useEffect(() => {
-    if (pieceKey) showInstrument();
-  }, [pieceKey]);
   useKeyboard();
   useTrackpad();
 
@@ -44,16 +41,17 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
       {practice && learn && (
         <PracticeBar practice={practice} closeHref={learnHref(learn.tab)} onPreview={previewChord} />
       )}
-      <div className="instrument">
+      {/* Focusable from code only: where keyboard focus lands on returning to the instrument. */}
+      <div className="instrument" role="group" aria-label="Omnichord" tabIndex={-1}>
         <section className="panel panel-controls" aria-label="Controls">
           <Controls />
         </section>
         <section className="panel panel-chords" aria-label="Chords">
           <header className="brand">
             <span className="brand-name">online omnichord</span>
-            <Display />
+            <Display spelling={spelling} />
           </header>
-          <ChordButtons target={practice?.target ?? null} overlay={overlay.buttons} />
+          <ChordButtons target={practice?.target ?? null} overlay={overlay.buttons} spelling={spelling} />
         </section>
         <section className="panel panel-strum" aria-label="Strumplate">
           <Strumplate guide={overlay.plate} />

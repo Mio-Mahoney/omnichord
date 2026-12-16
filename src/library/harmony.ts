@@ -7,7 +7,7 @@
 // ♭VI and V. Upper case is a major-type chord, lower case a minor-type one.
 
 import { pitchClass, type Quality } from '../music/theory';
-import type { SoundingChord, Spelling } from './chart';
+import { USUAL_SPELLING, pitchName, type SoundingChord, type Spelling } from './chart';
 
 /** What a chord does in its key: rest at home, move away, build tension, or add borrowed colour. */
 export type Role = 'home' | 'away' | 'tension' | 'colour';
@@ -204,10 +204,6 @@ export interface ChordTone {
 
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
 const LETTER_PC = [0, 2, 4, 5, 7, 9, 11] as const;
-const SHARP_ROOTS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'] as const;
-const FLAT_ROOTS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'] as const;
-const USUAL_ROOTS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'] as const;
-
 function accidental(n: number): string {
   if (n === 0) return '';
   if (n > 0) return n === 1 ? '♯' : '𝄪';
@@ -215,22 +211,28 @@ function accidental(n: number): string {
 }
 
 /**
+ * The note a number of letter steps above a named note, at a pitch class: two letters above E at
+ * pitch class 8 is G♯, not A♭.
+ */
+export function noteAbove(from: string, letterSteps: number, pc: number): string {
+  const fromLetter = LETTERS.indexOf(from.charAt(0) as (typeof LETTERS)[number]);
+  const letterIndex = (fromLetter + letterSteps) % 7;
+  const natural = LETTER_PC[letterIndex] ?? 0;
+  // Smallest signed distance from the natural letter to the note.
+  const shift = ((pitchClass(pc) - natural + 18) % 12) - 6;
+  return `${LETTERS[letterIndex] ?? '?'}${accidental(shift)}`;
+}
+
+/**
  * The notes of a chord, spelled by letter from its root as musicians write them: E major is
  * E G♯ B, not E A♭ B. The root is spelled for the key.
  */
-export function chordTones(chord: SoundingChord, spelling: Spelling = 'usual'): ChordTone[] {
+export function chordTones(chord: SoundingChord, spelling: Spelling = USUAL_SPELLING): ChordTone[] {
   const pc = pitchClass(chord.pitchClass);
-  const rootName =
-    (spelling === 'sharps' ? SHARP_ROOTS : spelling === 'flats' ? FLAT_ROOTS : USUAL_ROOTS)[pc] ?? 'C';
-  const rootLetter = LETTERS.indexOf(rootName.charAt(0) as (typeof LETTERS)[number]);
+  const rootName = pitchName(pc, spelling);
   return CHORD_TONES[chord.quality].map((tone) => {
-    const letterIndex = (rootLetter + tone.steps) % 7;
-    const natural = LETTER_PC[letterIndex] ?? 0;
-    const target = pitchClass(pc + tone.semitones);
-    // Smallest signed distance from the natural letter to the note.
-    const shift = ((target - natural + 18) % 12) - 6;
     return {
-      name: `${LETTERS[letterIndex] ?? '?'}${accidental(shift)}`,
+      name: noteAbove(rootName, tone.steps, pc + tone.semitones),
       plain: tone.plain,
       interval: tone.interval,
       semitones: tone.semitones,
