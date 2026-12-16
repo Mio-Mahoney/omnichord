@@ -1,0 +1,14 @@
+// Cloudflare deployment: the built app in dist/ is served as static files by Cloudflare Workers
+// (static assets, no server code). Cloudflare builds it from GitHub with `npm run build` and
+// deploys with `npx wrangler deploy`; `npm run deploy` does the same from a computer.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "omnichord",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths get a 404 rather than the app: views use hash links (#/learn), so no
+    // single-page-app fallback is needed.
+    "not_found_handling": "none",
+  },
+}
