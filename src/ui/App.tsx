@@ -34,7 +34,7 @@ export function App() {
     if (showInfo) stopAll(services);
   }, [showInfo, smallScreen, services]);
 
-  useViewScroll(showInfo, learn);
+  useViewScroll(showInfo, learn, !smallScreen);
 
   if (smallScreen) return <SmallScreenNotice />;
   return showInfo ? <Info /> : <Omnichord learn={learn} />;

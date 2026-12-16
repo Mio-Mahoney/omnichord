@@ -36,10 +36,11 @@ function scrollToElement(element: Element, smooth = true): void {
  *   - the library opens at its heading and tabs, and closing a piece returns to its list;
  *   - opening a piece brings the instrument (which the piece is drawn on) into view;
  *   - closing the library returns to the instrument.
- * It runs for links, the address bar and the browser's Back and Forward alike. Nothing else moves
+ * It runs for links, the address bar and the browser's Back and Forward alike. While the app is not
+ * `shown` (the small-screen notice is up in its place) there is nothing to move to. Nothing else moves
  * the page: playing chords and stepping through a piece leave scrolling and focus alone.
  */
-export function useViewScroll(showInfo: boolean, learn: LearnRoute | null): void {
+export function useViewScroll(showInfo: boolean, learn: LearnRoute | null, shown = true): void {
   const { view, key } = viewOf(showInfo, learn);
   const previous = useRef<{ view: View; key: string } | null>(null);
 
@@ -49,6 +50,11 @@ export function useViewScroll(showInfo: boolean, learn: LearnRoute | null): void
   }, []);
 
   useEffect(() => {
+    if (!shown) {
+      // Nothing of the app is on screen. When it appears, it opens at its view as on a first load.
+      previous.current = null;
+      return;
+    }
     const from = previous.current;
     previous.current = { view, key };
     if (from?.key === key) return;
@@ -82,5 +88,5 @@ export function useViewScroll(showInfo: boolean, learn: LearnRoute | null): void
         scrollToElement(target);
         break;
     }
-  }, [view, key]);
+  }, [view, key, shown]);
 }

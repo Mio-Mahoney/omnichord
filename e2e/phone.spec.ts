@@ -31,20 +31,29 @@ const heldZones = (page: Page) =>
     window.__omnichord.instrument.getState().heldZones.flatMap((held, zone) => (held ? [zone] : [])),
   );
 
-/** Each zone's box in the viewport, with how far its labels spill out of it. */
+/**
+ * Each zone's box in the viewport, with how far its labels reach past it: `spill` for their boxes and
+ * `textSpill` for the text inside them (a box can be narrower than its text). Negative is room to spare.
+ */
 const zoneBoxes = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('.strum-zone')].map((zone) => {
       const r = zone.getBoundingClientRect();
-      const labels = [...zone.querySelectorAll('.strum-key, .strum-tone, .strum-note, .strum-degree')];
-      const spill = Math.max(
-        0,
-        ...labels.flatMap((label) => {
-          const l = label.getBoundingClientRect();
-          return [r.left - l.left, l.right - r.right];
-        }),
-      );
-      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, spill };
+      const labels = [...zone.querySelectorAll('.strum-key, .strum-note, .strum-degree, .strum-name')];
+      const past = (l: DOMRect) => Math.max(r.left - l.left, l.right - r.right);
+      const textOf = (label: Element) => {
+        const text = document.createRange();
+        text.selectNodeContents(label);
+        return text.getBoundingClientRect();
+      };
+      return {
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+        spill: Math.max(...labels.map((label) => past(label.getBoundingClientRect()))),
+        textSpill: Math.max(...labels.map((label) => past(textOf(label)))),
+      };
     }),
   );
 
@@ -65,7 +74,9 @@ for (const mode of MODES) {
       expect(zone.right, `zone ${i} right`).toBeLessThanOrEqual(plate.x + plate.width + 0.5);
       expect(Math.abs(zone.right - zone.left - width), `zone ${i} width`).toBeLessThan(1.5);
       expect(Math.abs(zone.left - (plate.x + i * width)), `zone ${i} position`).toBeLessThan(1.5);
-      expect(zone.spill, `zone ${i} labels`).toBeLessThanOrEqual(1);
+      expect(zone.spill, `zone ${i} labels`).toBeLessThanOrEqual(0.01);
+      // The text has room to spare, since fonts differ a little from one system to the next.
+      expect(zone.textSpill, `zone ${i} label text`).toBeLessThanOrEqual(-0.5);
     }
 
     for (const [i, zone] of zones.entries()) {

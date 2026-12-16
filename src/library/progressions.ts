@@ -183,12 +183,12 @@ export const PROGRESSIONS: readonly Progression[] = [
     chart: 'I V vi iii IV I IV V',
     feel: { rhythm: 'slowrock', tempo: 66 },
     summary:
-      "The eight chords of Pachelbel's Canon, reused by countless songs since. The bass walks down step by step under it.",
+      "The eight chords of Pachelbel's Canon, reused by countless songs since. Its bass repeats the same eight notes, the roots of the chords, round and round.",
     why: {
       plain:
-        'Eight chords with a bass that walks down one step at a time, then climbs back for the ending. The chords come in pairs that share a note ({I} and {V}, {vi} and {iii}, {IV} and {I}), which is part of why it flows so smoothly.',
+        'Eight chords over a bass that plays the root of each one. Three times over, the bass drops down and then steps up one note ({1} {5}, {6} {3}, {4} {1}), then it climbs through {4} and {5} to start again. The chords come in pairs that share a note ({I} and {V}, {vi} and {iii}, {IV} and {I}), which is part of why it flows so smoothly.',
       theory:
-        'For the first six chords the roots alternate down a fourth and up a second ({1}-{5}-{6}-{3}-{4}-{1}), outlining a descending scale in the bass when played in first inversions. It passes through every diatonic function and ends on a half cadence (IV-V) that loops back to I.',
+        'For the first six chords the roots alternate down a fourth and up a second ({1}-{5}-{6}-{3}-{4}-{1}). The omnichord plays those roots, so you hear the zigzag itself; an arrangement that puts every second chord in first inversion turns it into a bass walking down the scale ({1}-{7}-{6}-{5}-{4}-{3}). It passes through every diatonic function and ends on a half cadence (IV-V) that loops back to I.',
     },
     tips: [
       'Play it slowly with no rhythm and one long strum per chord. The voice leading is so smooth it sings by itself.',

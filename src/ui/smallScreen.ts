@@ -28,8 +28,28 @@ function bypassed(): boolean {
   }
 }
 
+function isSmallScreen(): boolean {
+  return window.matchMedia(SMALL_SCREEN).matches && !bypassed();
+}
+
 /** Whether the screen is too small for the app as it is, so the notice is shown in its place. */
 export function useSmallScreen(): boolean {
-  const small = useSyncExternalStore(subscribe, () => window.matchMedia(SMALL_SCREEN).matches);
-  return small && !bypassed();
+  return useSyncExternalStore(subscribe, isSmallScreen);
+}
+
+/**
+ * Runs `start` once the app itself is on screen: now, or when a small screen grows (a window widened,
+ * a phone that turns out to be a tablet on its side). A visitor who only ever sees the notice is not
+ * made to download the instrument's sounds or cache the app for offline use.
+ */
+export function whenScreenSupported(start: () => void): void {
+  if (!isSmallScreen()) {
+    start();
+    return;
+  }
+  const unsubscribe = subscribe(() => {
+    if (isSmallScreen()) return;
+    unsubscribe();
+    start();
+  });
 }
