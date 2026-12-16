@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Quality } from '../music/theory';
 import manifest from './sampleManifest.json';
 import { ACCOMPANIMENT, RHYTHMS, bassNote, loopEvents, recordedBpm, slicePlayTime } from './rhythm';
 
@@ -58,6 +59,41 @@ describe('rhythm patterns', () => {
 });
 
 describe('bassNote', () => {
+  it("plays the chord's own fifth", () => {
+    // C2 alternates with G2, except under the two chords whose fifth is not perfect.
+    expect(bassNote(0, 'fifth', 'major')).toBe(43); // G2
+    expect(bassNote(0, 'fifth', 'minor')).toBe(43);
+    expect(bassNote(0, 'fifth', 'seventh')).toBe(43);
+    expect(bassNote(0, 'fifth', 'major7')).toBe(43);
+    expect(bassNote(0, 'fifth', 'minor7')).toBe(43);
+    expect(bassNote(0, 'fifth', 'diminished')).toBe(42); // G♭2
+    expect(bassNote(0, 'fifth', 'augmented')).toBe(32); // G♯1: G♯2 is above the bass register
+    expect(bassNote(0, 'root', 'diminished')).toBe(36);
+    expect(bassNote(0, 'root', 'augmented')).toBe(36);
+  });
+
+  it('plays the right fifth for every root and quality, in the bass register', () => {
+    const fifths: Record<Quality, number> = {
+      major: 7,
+      minor: 7,
+      seventh: 7,
+      major7: 7,
+      minor7: 7,
+      diminished: 6,
+      augmented: 8,
+    };
+    for (const [quality, fifth] of Object.entries(fifths) as [Quality, number][]) {
+      for (let pc = 0; pc < 12; pc++) {
+        expect(bassNote(pc, 'root', quality) % 12, `${quality} root on ${pc}`).toBe(pc);
+        expect(bassNote(pc, 'fifth', quality) % 12, `${quality} fifth on ${pc}`).toBe((pc + fifth) % 12);
+        for (const degree of ['root', 'fifth'] as const) {
+          expect(bassNote(pc, degree, quality)).toBeGreaterThanOrEqual(32);
+          expect(bassNote(pc, degree, quality)).toBeLessThanOrEqual(43);
+        }
+      }
+    }
+  });
+
   it('keeps root and fifth in the bass register', () => {
     expect(bassNote(0, 'root')).toBe(36); // C2
     expect(bassNote(0, 'fifth')).toBe(43); // G2

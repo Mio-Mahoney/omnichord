@@ -350,7 +350,11 @@ export class SoundGraph {
         // Kept even when silent, so a chord that arrives later still gets its bass note.
         let cancel: Cancel = () => undefined;
         if (chord) {
-          const midi = bassNote(soundingPitchClass(chord.root, this.transposeBy), event.degree);
+          const midi = bassNote(
+            soundingPitchClass(chord.root, this.transposeBy),
+            event.degree,
+            chord.quality,
+          );
           log(this.diagnostics.bassNotes, midi);
           cancel = playBass(this.ctx, this.buses.chord, midi, when, length);
         }

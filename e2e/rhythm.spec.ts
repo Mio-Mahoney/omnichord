@@ -132,3 +132,35 @@ test('stopping the rhythm cancels drums already scheduled ahead', async ({ page 
   });
   expect(peak).toBeLessThan(0.01);
 });
+
+test("the auto bass alternates the root with the chord's own fifth", async ({ page }) => {
+  await openInstrument(page);
+  const bassSince = (from: number) =>
+    page.evaluate((n) => [...new Set(window.__omnichord.engine.diagnostics.bassNotes.slice(n))].sort(), from);
+  const bassCount = () => page.evaluate(() => window.__omnichord.engine.diagnostics.bassNotes.length);
+
+  // C diminished: major + minor of the C column. Its fifth is G♭, not G.
+  await page.keyboard.down('KeyR');
+  await page.keyboard.down('KeyF');
+  expect(await page.evaluate(() => window.__omnichord.instrument.getState().soundingChord)).toEqual({
+    root: 'C',
+    quality: 'diminished',
+  });
+  await page.keyboard.press('Space');
+  await expect.poll(() => bassSince(0), { timeout: 8000 }).toEqual([36, 42]); // C2 and G♭2
+
+  // C augmented: all three rows. Its fifth is G♯, an octave down to stay in the bass register.
+  await page.keyboard.down('KeyV');
+  expect(await page.evaluate(() => window.__omnichord.instrument.getState().soundingChord)).toEqual({
+    root: 'C',
+    quality: 'augmented',
+  });
+  const from = await bassCount();
+  await expect.poll(() => bassSince(from), { timeout: 8000 }).toEqual([32, 36]); // G♯1 and C2
+
+  // An ordinary chord keeps its perfect fifth.
+  for (const key of ['KeyR', 'KeyF', 'KeyV']) await page.keyboard.up(key);
+  await page.keyboard.press('KeyR'); // C major
+  const then = await bassCount();
+  await expect.poll(() => bassSince(then), { timeout: 8000 }).toEqual([36, 43]); // C2 and G2
+});

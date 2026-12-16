@@ -2,6 +2,7 @@
 // accompaniment (bass and chord) that plays with each pattern. Positions are in quarter notes, so
 // the same pattern can be played at any tempo without changing the pitch of the drums.
 
+import type { Quality } from '../music/theory';
 import manifest from './sampleManifest.json';
 
 export interface RhythmInfo {
@@ -136,9 +137,20 @@ export function recordedBpm(rhythm: RhythmInfo, sampleRate: number): number {
   return (rhythm.quarters * 60 * sampleRate) / rhythm.frames;
 }
 
-/** MIDI note for a bass degree of a chord root, kept in the bass register (G#1..G2). */
-export function bassNote(rootPitchClass: number, degree: Degree): number {
-  const pc = (rootPitchClass + (degree === 'fifth' ? 7 : 0)) % 12;
+/** Semitones from a chord's root to its fifth: diminished and augmented chords have their own. */
+function fifthOf(quality: Quality): number {
+  if (quality === 'diminished') return 6;
+  if (quality === 'augmented') return 8;
+  return 7;
+}
+
+/**
+ * MIDI note for a bass degree of a chord, kept in the bass register (G#1..G2). The fifth is the
+ * chord's own, so C diminished alternates C with G♭ and C augmented with G♯, not with a G that
+ * neither chord contains.
+ */
+export function bassNote(rootPitchClass: number, degree: Degree, quality: Quality = 'major'): number {
+  const pc = (rootPitchClass + (degree === 'fifth' ? fifthOf(quality) : 0)) % 12;
   const note = 36 + pc;
   return note > 43 ? note - 12 : note;
 }
