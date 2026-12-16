@@ -53,7 +53,7 @@ interface Layer {
 /**
  * How each chord quality is voiced. Major, minor and 7th are the recordings. Major 7th and minor 7th
  * add the upper part of a second recording that supplies the 7th (C maj7 = C + Em, Cm7 = Cm + Eb).
- * Diminished and augmented cannot be built from recordings, so they keep the recorded bass and add
+ * Augmented cannot be built from recordings, so it keeps the recorded bass and adds
  * a synthesized upper part (see `SYNTH_TONES`).
  */
 const LAYERS: Readonly<Record<Quality, (pc: number) => Layer[]>> = {
@@ -68,12 +68,10 @@ const LAYERS: Readonly<Record<Quality, (pc: number) => Layer[]>> = {
     { pitchClass: pc, kind: 'm', gain: 0.85 },
     { pitchClass: pc + 3, kind: '', gain: 0.5, highpass: 260 },
   ],
-  diminished: (pc) => [{ pitchClass: pc, kind: 'm', gain: 0.8, lowpass: 170 }],
   augmented: (pc) => [{ pitchClass: pc, kind: '', gain: 0.8, lowpass: 170 }],
 };
 
 const SYNTH_TONES: Partial<Readonly<Record<Quality, readonly number[]>>> = {
-  diminished: [0, 3, 6],
   augmented: [0, 4, 8],
 };
 

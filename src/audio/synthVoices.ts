@@ -126,7 +126,6 @@ const CHORD_TONES = {
   seventh: [0, 4, 7, 10],
   major7: [0, 4, 7, 11],
   minor7: [0, 3, 7, 10],
-  diminished: [0, 3, 6],
   augmented: [0, 4, 8],
 } as const;
 

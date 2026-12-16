@@ -6,10 +6,9 @@
 //   - Tokens are separated by spaces; `|` is allowed between bars for readability and ignored.
 //   - Each token is one bar. `*n` sets a length in bars: `G*2` is two bars, `D*1/2` half a bar.
 //   - Song charts use chord symbols: a root (A-G, with # / b / ♯ / ♭) and an omnichord quality
-//     suffix: none (major), `m`, `7`, `maj7`, `m7`, `dim`, `aug`.
+//     suffix: none (major), `m`, `7`, `maj7`, `m7`, `aug`.
 //   - Progression charts use Roman numerals relative to the key's tonic: upper case is major
-//     (`V`, `V7`, `Imaj7`, `III+`), lower case is minor (`vi`, `ii7` for a minor 7th, `vii°` or
-//     `viidim`). A leading `b` / `#` lowers or raises the degree (`bVII`).
+//     (`V`, `V7`, `Imaj7`, `III+`), lower case is minor (`vi`, `ii7` for a minor 7th). A leading `b` / `#` lowers or raises the degree (`bVII`).
 
 import { TRANSPOSE_RANGE } from '../instrument/Instrument';
 import {
@@ -46,7 +45,6 @@ const SYMBOL_SUFFIX: Readonly<Record<string, Quality>> = {
   '7': 'seventh',
   maj7: 'major7',
   m7: 'minor7',
-  dim: 'diminished',
   aug: 'augmented',
 };
 
@@ -72,8 +70,6 @@ const UPPER_SUFFIX: Readonly<Record<string, Quality>> = {
 const LOWER_SUFFIX: Readonly<Record<string, Quality>> = {
   '': 'minor',
   '7': 'minor7',
-  '°': 'diminished',
-  dim: 'diminished',
 };
 
 /** Parses a chord symbol such as "F#m", "Bb7" or "Cmaj7". Throws on anything else. */

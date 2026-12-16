@@ -1,6 +1,6 @@
 // Songs to cover on the omnichord. Each chart uses chord symbols in the song's usual key (syntax in
 // chart.ts); the app moves it onto the buttons with transpose. Charts are simplified to the chords the
-// omnichord has (sus, add9 and slash chords become plain chords, m7b5 becomes dim).
+// omnichord has (sus, add9 and slash chords become plain chords, m7b5 becomes the minor chord a third above it).
 //
 // Rights: only songs in the public domain carry lyrics. For every other song keep to the facts
 // (title, artist, year, key) and the chord chart: never add lyrics or a transcribed melody.
@@ -335,10 +335,8 @@ export const SONGS: readonly Song[] = [
     feel: { rhythm: 'swing', tempo: 120 },
     rights: 'copyrighted',
     progression: 'ii-v-i',
-    note: '{Am7b5} is played as {Adim}.',
-    sections: [
-      { name: 'A section', lines: [{ chords: 'Cm7 F7 Bbmaj7 Ebmaj7' }, { chords: 'Adim D7 Gm*2' }] },
-    ],
+    note: '{Am7b5} is played as {Cm}, which has three of its four notes.',
+    sections: [{ name: 'A section', lines: [{ chords: 'Cm7 F7 Bbmaj7 Ebmaj7' }, { chords: 'Cm D7 Gm*2' }] }],
   },
   {
     id: 'fly-me-to-the-moon',
@@ -349,11 +347,11 @@ export const SONGS: readonly Song[] = [
     feel: { rhythm: 'swing', tempo: 120 },
     rights: 'copyrighted',
     progression: 'ii-v-i',
-    note: '{Bm7b5} is played as {Bdim}.',
+    note: '{Bm7b5} is played as {Dm}, which has three of its four notes.',
     sections: [
       {
         name: 'A section',
-        lines: [{ chords: 'Am7 Dm7 G7 Cmaj7' }, { chords: 'Fmaj7 Bdim E7 Am7*1/2 A7*1/2' }],
+        lines: [{ chords: 'Am7 Dm7 G7 Cmaj7' }, { chords: 'Fmaj7 Dm E7 Am7*1/2 A7*1/2' }],
       },
       { name: 'B section', lines: [{ chords: 'Dm7 G7 Cmaj7 Am7' }, { chords: 'Dm7 G7 Cmaj7 E7' }] },
     ],

@@ -42,7 +42,7 @@ const DEGREE_NUMERAL = [
   'VII',
 ] as const;
 
-type Family = 'major' | 'minor' | 'diminished' | 'augmented';
+type Family = 'major' | 'minor' | 'augmented';
 
 function family(quality: Quality): Family {
   switch (quality) {
@@ -53,8 +53,6 @@ function family(quality: Quality): Family {
     case 'minor':
     case 'minor7':
       return 'minor';
-    case 'diminished':
-      return 'diminished';
     case 'augmented':
       return 'augmented';
   }
@@ -66,7 +64,6 @@ const NUMERAL_SUFFIX: Readonly<Record<Quality, string>> = {
   seventh: '7',
   major7: 'maj7',
   minor7: '7',
-  diminished: '°',
   augmented: '+',
 };
 
@@ -86,13 +83,11 @@ const MAJOR_KEY: readonly DiatonicChord[] = [
   { offset: 5, family: 'major', role: 'away', degree: 'subdominant' },
   { offset: 7, family: 'major', role: 'tension', degree: 'dominant' },
   { offset: 9, family: 'minor', role: 'home', degree: 'submediant' },
-  { offset: 11, family: 'diminished', role: 'tension', degree: 'leading tone' },
 ];
 
 /** Natural minor, plus the major V that minor keys borrow from harmonic minor. */
 const MINOR_KEY: readonly DiatonicChord[] = [
   { offset: 0, family: 'minor', role: 'home', degree: 'tonic' },
-  { offset: 2, family: 'diminished', role: 'away', degree: 'supertonic' },
   { offset: 3, family: 'major', role: 'home', degree: 'mediant' },
   { offset: 5, family: 'minor', role: 'away', degree: 'subdominant' },
   { offset: 7, family: 'major', role: 'tension', degree: 'dominant' },
@@ -105,12 +100,12 @@ export function keyChords(minor: boolean): readonly DiatonicChord[] {
   return minor ? MINOR_KEY : MAJOR_KEY;
 }
 
-/** The Roman numeral of a chord in a key, e.g. "vi", "V7", "♭VII", "ii7", "vii°". */
+/** The Roman numeral of a chord in a key, e.g. "vi", "V7", "♭VII", "ii7". */
 export function numeral(chord: SoundingChord, tonic: number): string {
   const offset = pitchClass(chord.pitchClass - tonic);
   const base = DEGREE_NUMERAL[offset] ?? '?';
   const f = family(chord.quality);
-  const cased = f === 'minor' || f === 'diminished' ? base.toLowerCase() : base;
+  const cased = f === 'minor' ? base.toLowerCase() : base;
   return `${cased}${NUMERAL_SUFFIX[chord.quality]}`;
 }
 
@@ -161,7 +156,7 @@ export function analyse(chord: SoundingChord, tonic: number, minor: boolean, blu
 }
 
 function qualityOf(f: Family): Quality {
-  return f === 'major' ? 'major' : f === 'minor' ? 'minor' : f === 'diminished' ? 'diminished' : 'augmented';
+  return f;
 }
 
 // ---- Chord tones ---------------------------------------------------------------------------------
@@ -179,7 +174,6 @@ const ROOT: Tone = { semitones: 0, steps: 0, plain: 'root', interval: 'root' };
 const M3: Tone = { semitones: 4, steps: 2, plain: '3rd', interval: 'major 3rd' };
 const m3: Tone = { semitones: 3, steps: 2, plain: '3rd', interval: 'minor 3rd' };
 const P5: Tone = { semitones: 7, steps: 4, plain: '5th', interval: 'perfect 5th' };
-const d5: Tone = { semitones: 6, steps: 4, plain: '5th', interval: 'diminished 5th' };
 const A5: Tone = { semitones: 8, steps: 4, plain: '5th', interval: 'augmented 5th' };
 const m7: Tone = { semitones: 10, steps: 6, plain: '7th', interval: 'minor 7th' };
 const M7: Tone = { semitones: 11, steps: 6, plain: '7th', interval: 'major 7th' };
@@ -190,7 +184,6 @@ const CHORD_TONES: Readonly<Record<Quality, readonly Tone[]>> = {
   seventh: [ROOT, M3, P5, m7],
   major7: [ROOT, M3, P5, M7],
   minor7: [ROOT, m3, P5, m7],
-  diminished: [ROOT, m3, d5],
   augmented: [ROOT, M3, A5],
 };
 

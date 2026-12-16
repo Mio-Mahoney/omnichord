@@ -39,12 +39,12 @@ describe('explainInKey', () => {
   });
 
   it('moves chord symbols written in the chart key, whatever their type', () => {
-    const text = '{E/G#} is played as plain {E}, {Am7b5} as {Adim}.';
+    const text = '{E/G#} is played as plain {E}, {Am7b5} as {Cm}.';
     expect(explainInKey(text, { tonic: 4, minor: false, shift: 0 })).toBe(
-      'E/G♯ is played as plain E, Am7b5 as Adim.',
+      'E/G♯ is played as plain E, Am7b5 as Cm.',
     );
     expect(explainInKey(text, { tonic: 7, minor: false, shift: 3 })).toBe(
-      'G/B is played as plain G, Cm7b5 as Cdim.',
+      'G/B is played as plain G, Cm7b5 as E♭m.',
     );
   });
 

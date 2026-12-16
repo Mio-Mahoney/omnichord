@@ -15,7 +15,7 @@ import {
   type Row,
 } from './theory';
 
-describe('qualityForRows (OM-84 / OM-300 button combinations)', () => {
+describe('qualityForRows (button combinations, in press order)', () => {
   const cases: [Row[], Quality | null][] = [
     [[], null],
     [['major'], 'major'],
@@ -23,11 +23,14 @@ describe('qualityForRows (OM-84 / OM-300 button combinations)', () => {
     [['seventh'], 'seventh'],
     [['major', 'seventh'], 'major7'],
     [['minor', 'seventh'], 'minor7'],
-    [['major', 'minor'], 'diminished'],
+    // Major + minor is no chord of its own: the row pressed last plays.
+    [['major', 'minor'], 'minor'],
+    [['minor', 'major'], 'major'],
+    [['minor', 'seventh', 'major'], 'augmented'],
     [['major', 'minor', 'seventh'], 'augmented'],
   ];
   it.each(cases)('%j -> %s', (rows, quality) => {
-    expect(qualityForRows(new Set(rows))).toBe(quality);
+    expect(qualityForRows(rows)).toBe(quality);
   });
 });
 
@@ -40,6 +43,16 @@ describe('resolveChord', () => {
 
   it('combines buttons of the same root', () => {
     expect(resolveChord([b('C', 'major'), b('C', 'seventh')])).toEqual({ root: 'C', quality: 'major7' });
+  });
+
+  it('plays the later of major and minor held together, and the other again on release', () => {
+    expect(resolveChord([b('C', 'major'), b('C', 'minor')])).toEqual({ root: 'C', quality: 'minor' });
+    expect(resolveChord([b('C', 'minor'), b('C', 'major')])).toEqual({ root: 'C', quality: 'major' });
+    expect(resolveChord([b('C', 'major')])).toEqual({ root: 'C', quality: 'major' });
+    expect(resolveChord([b('C', 'major'), b('C', 'minor'), b('C', 'seventh')])).toEqual({
+      root: 'C',
+      quality: 'augmented',
+    });
   });
 
   it('lets the most recently pressed root win', () => {
@@ -63,7 +76,7 @@ describe('strumNotes', () => {
   });
 
   it('gives 12 strictly ascending notes for every chord', () => {
-    const qualities: Quality[] = ['major', 'minor', 'seventh', 'major7', 'minor7', 'diminished', 'augmented'];
+    const qualities: Quality[] = ['major', 'minor', 'seventh', 'major7', 'minor7', 'augmented'];
     for (const root of ROOTS) {
       for (const quality of qualities) {
         const notes = strumNotes({ root, quality });
@@ -77,7 +90,7 @@ describe('strumNotes', () => {
 
   it('only needs notes that exist as recorded harp samples', () => {
     const available = new Set(Object.keys(manifest.harp).map(Number));
-    const qualities: Quality[] = ['major', 'minor', 'seventh', 'major7', 'minor7', 'diminished', 'augmented'];
+    const qualities: Quality[] = ['major', 'minor', 'seventh', 'major7', 'minor7', 'augmented'];
     for (const root of ROOTS) {
       for (const quality of qualities) {
         for (const n of strumNotes({ root, quality })) expect(available.has(n)).toBe(true);
@@ -115,13 +128,13 @@ describe('chordName', () => {
   it('formats names', () => {
     expect(chordName({ root: 'Eb', quality: 'major' })).toBe('E♭');
     expect(chordName({ root: 'A', quality: 'minor7' })).toBe('Am7');
-    expect(chordName({ root: 'B', quality: 'diminished' })).toBe('Bdim');
+    expect(chordName({ root: 'B', quality: 'augmented' })).toBe('Baug');
   });
 });
 
 describe('rowsForQuality', () => {
   it('is the inverse of qualityForRows', () => {
-    const qualities: Quality[] = ['major', 'minor', 'seventh', 'major7', 'minor7', 'diminished', 'augmented'];
-    for (const q of qualities) expect(qualityForRows(new Set(rowsForQuality(q)))).toBe(q);
+    const qualities: Quality[] = ['major', 'minor', 'seventh', 'major7', 'minor7', 'augmented'];
+    for (const q of qualities) expect(qualityForRows(rowsForQuality(q))).toBe(q);
   });
 });

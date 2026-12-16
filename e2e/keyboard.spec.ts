@@ -65,6 +65,20 @@ test('two buttons of one column combine like the instrument (major + 7th = maj7)
   await expect(page.locator('.display-chord')).toHaveText('Caug');
 });
 
+test('major and minor of one column held together play the one pressed last', async ({ page }) => {
+  await setMemory(page, false);
+  await page.keyboard.down('KeyR'); // C major
+  await page.keyboard.down('KeyF'); // C minor
+  expect(await sounding(page)).toEqual({ root: 'C', quality: 'minor' });
+  await expect(page.locator('.display-chord')).toHaveText('Cm');
+  await page.keyboard.press('Digit1');
+  await page.keyboard.press('Digit3');
+  expect(await harpNotes(page)).toEqual([55, 63]); // G3 and E♭4: C minor, with a perfect fifth
+  await page.keyboard.up('KeyF');
+  await expect.poll(() => sounding(page)).toEqual({ root: 'C', quality: 'major' });
+  await page.keyboard.up('KeyR');
+});
+
 test('releasing the newer of two held chords returns to the older (memory off)', async ({ page }) => {
   await setMemory(page, false);
   await page.keyboard.down('KeyW'); // Bb

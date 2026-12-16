@@ -24,14 +24,13 @@ describe('parseChordSymbol', () => {
     ['Bb7', 10, 'seventh'],
     ['E♭maj7', 3, 'major7'],
     ['C♯m7', 1, 'minor7'],
-    ['Bdim', 11, 'diminished'],
     ['Gaug', 7, 'augmented'],
     ['Cb', 11, 'major'],
   ] as const)('%s', (symbol, pc, quality) => {
     expect(parseChordSymbol(symbol)).toEqual({ pitchClass: pc, quality });
   });
 
-  it.each(['H', 'Csus4', 'Cm7b5', 'c', 'C/E', ''])('rejects %s', (symbol) => {
+  it.each(['H', 'Csus4', 'Cm7b5', 'Bdim', 'c', 'C/E', ''])('rejects %s', (symbol) => {
     expect(() => parseChordSymbol(symbol)).toThrow();
   });
 });
@@ -43,8 +42,6 @@ describe('parseNumeral', () => {
     ['V7', 7, 'seventh'],
     ['ii7', 2, 'minor7'],
     ['Imaj7', 0, 'major7'],
-    ['vii°', 11, 'diminished'],
-    ['viidim', 11, 'diminished'],
     ['III+', 4, 'augmented'],
     ['bVII', 10, 'major'],
     ['bIII', 3, 'major'],
@@ -67,7 +64,7 @@ describe('parseToken', () => {
     expect(parseToken('G')).toEqual({ chord: 'G', bars: 1 });
     expect(parseToken('G*2')).toEqual({ chord: 'G', bars: 2 });
     expect(parseToken('D*1/2')).toEqual({ chord: 'D', bars: 0.5 });
-    expect(parseToken('vii°*3/2')).toEqual({ chord: 'vii°', bars: 1.5 });
+    expect(parseToken('ii7*3/2')).toEqual({ chord: 'ii7', bars: 1.5 });
   });
 
   it('rejects zero lengths', () => {

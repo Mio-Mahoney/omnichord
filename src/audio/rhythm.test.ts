@@ -60,15 +60,13 @@ describe('rhythm patterns', () => {
 
 describe('bassNote', () => {
   it("plays the chord's own fifth", () => {
-    // C2 alternates with G2, except under the two chords whose fifth is not perfect.
+    // C2 alternates with G2, except under the one chord whose fifth is not perfect.
     expect(bassNote(0, 'fifth', 'major')).toBe(43); // G2
     expect(bassNote(0, 'fifth', 'minor')).toBe(43);
     expect(bassNote(0, 'fifth', 'seventh')).toBe(43);
     expect(bassNote(0, 'fifth', 'major7')).toBe(43);
     expect(bassNote(0, 'fifth', 'minor7')).toBe(43);
-    expect(bassNote(0, 'fifth', 'diminished')).toBe(42); // G♭2
     expect(bassNote(0, 'fifth', 'augmented')).toBe(32); // G♯1: G♯2 is above the bass register
-    expect(bassNote(0, 'root', 'diminished')).toBe(36);
     expect(bassNote(0, 'root', 'augmented')).toBe(36);
   });
 
@@ -79,7 +77,6 @@ describe('bassNote', () => {
       seventh: 7,
       major7: 7,
       minor7: 7,
-      diminished: 6,
       augmented: 8,
     };
     for (const [quality, fifth] of Object.entries(fifths) as [Quality, number][]) {

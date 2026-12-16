@@ -34,10 +34,6 @@ export function Info() {
               <td>minor 7th</td>
             </tr>
             <tr>
-              <td>Major + Minor</td>
-              <td>diminished</td>
-            </tr>
-            <tr>
               <td>Major + Minor + 7th</td>
               <td>augmented</td>
             </tr>
@@ -45,9 +41,9 @@ export function Info() {
         </table>
         <p>
           With buttons of different columns held, the one pressed last wins; let go of it and the chord goes
-          back to the one still held. Major 7th and minor 7th are layered from two recorded chords; diminished
-          and augmented use the recorded bass with a synthesized upper part, since no recordings of them
-          exist.
+          back to the one still held. Major and minor of one column held together play the one pressed last.
+          Major 7th and minor 7th are layered from two recorded chords; augmented uses the recorded bass with
+          a synthesized upper part, since no recording of it exists.
         </p>
       </section>
 

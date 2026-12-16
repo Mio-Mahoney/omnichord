@@ -9,7 +9,7 @@ export type Root = (typeof ROOTS)[number];
 export const ROWS = ['major', 'minor', 'seventh'] as const;
 export type Row = (typeof ROWS)[number];
 
-export type Quality = 'major' | 'minor' | 'seventh' | 'major7' | 'minor7' | 'diminished' | 'augmented';
+export type Quality = 'major' | 'minor' | 'seventh' | 'major7' | 'minor7' | 'augmented';
 
 export interface Chord {
   readonly root: Root;
@@ -43,7 +43,6 @@ export const STRUM_TONES: Readonly<Record<Quality, readonly number[]>> = {
   seventh: [0, 4, 10],
   major7: [0, 4, 11],
   minor7: [0, 3, 10],
-  diminished: [0, 3, 6],
   augmented: [0, 4, 8],
 };
 
@@ -54,16 +53,17 @@ export const LOWEST_STRUM_NOTE = 54;
 export const DEFAULT_CHORD: Chord = { root: 'C', quality: 'major' };
 
 /**
- * Combines the rows held for one root, following the OM-84 / OM-300 / OM-108 manuals:
- * major + 7th = major 7th, minor + 7th = minor 7th, major + minor = diminished,
- * major + minor + 7th = augmented.
+ * Combines the rows held for one root, given in the order they were pressed (oldest first):
+ * major + 7th = major 7th, minor + 7th = minor 7th, major + minor + 7th = augmented. Major + minor
+ * alone is no chord of its own (the instrument has no diminished chord): the one pressed last plays,
+ * as with buttons of different columns.
  */
-export function qualityForRows(rows: ReadonlySet<Row>): Quality | null {
-  const major = rows.has('major');
-  const minor = rows.has('minor');
-  const seventh = rows.has('seventh');
+export function qualityForRows(rows: readonly Row[]): Quality | null {
+  const major = rows.includes('major');
+  const minor = rows.includes('minor');
+  const seventh = rows.includes('seventh');
   if (major && minor && seventh) return 'augmented';
-  if (major && minor) return 'diminished';
+  if (major && minor) return rows.lastIndexOf('major') > rows.lastIndexOf('minor') ? 'major' : 'minor';
   if (major && seventh) return 'major7';
   if (minor && seventh) return 'minor7';
   if (major) return 'major';
@@ -80,7 +80,7 @@ export function qualityForRows(rows: ReadonlySet<Row>): Quality | null {
 export function resolveChord(heldInPressOrder: readonly ChordButton[]): Chord | null {
   const latest = heldInPressOrder.at(-1);
   if (!latest) return null;
-  const rows = new Set(heldInPressOrder.filter((b) => b.root === latest.root).map((b) => b.row));
+  const rows = heldInPressOrder.filter((b) => b.root === latest.root).map((b) => b.row);
   const quality = qualityForRows(rows);
   return quality ? { root: latest.root, quality } : null;
 }
@@ -101,7 +101,6 @@ export const QUALITY_SUFFIX: Readonly<Record<Quality, string>> = {
   seventh: '7',
   major7: 'maj7',
   minor7: 'm7',
-  diminished: 'dim',
   augmented: 'aug',
 };
 
@@ -168,8 +167,6 @@ export function rowsForQuality(quality: Quality): readonly Row[] {
       return ['major', 'seventh'];
     case 'minor7':
       return ['minor', 'seventh'];
-    case 'diminished':
-      return ['major', 'minor'];
     case 'augmented':
       return ['major', 'minor', 'seventh'];
   }

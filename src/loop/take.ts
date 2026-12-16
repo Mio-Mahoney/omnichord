@@ -198,9 +198,14 @@ const QUALITY_CODE: Readonly<Record<Quality, string>> = {
   seventh: '7',
   major7: 'maj7',
   minor7: 'm7',
-  diminished: 'dim',
   augmented: 'aug',
 };
+
+/**
+ * Codes that takes saved by earlier versions may hold. The instrument no longer has a diminished
+ * chord; such a take plays the minor chord, which keeps its root and third.
+ */
+const LEGACY_QUALITY: Readonly<Record<string, Quality>> = { dim: 'minor' };
 
 export function chordCode(chord: Chord): string {
   return chord.root + QUALITY_CODE[chord.quality];
@@ -211,7 +216,8 @@ export function parseChordCode(code: string): Chord | null {
   const root = [...ROOTS].sort((a, b) => b.length - a.length).find((r) => code.startsWith(r));
   if (!root) return null;
   const rest = code.slice(root.length);
-  const quality = (Object.keys(QUALITY_CODE) as Quality[]).find((q) => QUALITY_CODE[q] === rest);
+  const quality =
+    (Object.keys(QUALITY_CODE) as Quality[]).find((q) => QUALITY_CODE[q] === rest) ?? LEGACY_QUALITY[rest];
   return quality ? { root, quality } : null;
 }
 

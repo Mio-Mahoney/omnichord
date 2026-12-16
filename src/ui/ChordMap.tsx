@@ -59,12 +59,12 @@ const ROLE_MEANING: Readonly<Record<Explain, { major: Meanings; minor: Meanings 
     major: {
       home: 'I, and iii / vi, which share two of its notes',
       away: 'IV and ii: pre-dominant chords',
-      tension: 'V and vii°: the leading tone resolves up to the tonic',
+      tension: 'V: its leading tone resolves up to the tonic',
       colour: 'modal mixture and secondary dominants',
     },
     minor: {
       home: 'i, and ♭III, its relative major, which shares two of its notes',
-      away: 'iv, ♭VI and ii°: pre-dominant chords',
+      away: 'iv and ♭VI: pre-dominant chords',
       tension: 'V (from harmonic minor, with a leading tone) and the subtonic ♭VII',
       colour: 'modal mixture and secondary dominants',
     },

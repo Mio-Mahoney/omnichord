@@ -130,14 +130,16 @@ describe('take files', () => {
   });
 
   it('names chords compactly and reads them back', () => {
-    const codes = (['major', 'minor', 'seventh', 'major7', 'minor7', 'diminished', 'augmented'] as const).map(
-      (quality) => chordCode({ root: 'Bb', quality }),
+    const codes = (['major', 'minor', 'seventh', 'major7', 'minor7', 'augmented'] as const).map((quality) =>
+      chordCode({ root: 'Bb', quality }),
     );
-    expect(codes).toEqual(['Bb', 'Bbm', 'Bb7', 'Bbmaj7', 'Bbm7', 'Bbdim', 'Bbaug']);
+    expect(codes).toEqual(['Bb', 'Bbm', 'Bb7', 'Bbmaj7', 'Bbm7', 'Bbaug']);
     for (const code of codes) expect(chordCode(parseChordCode(code) as Chord)).toBe(code);
     expect(parseChordCode('E')).toEqual({ root: 'E', quality: 'major' });
     expect(parseChordCode('Eb')).toEqual({ root: 'Eb', quality: 'major' });
     expect(parseChordCode('H7')).toBeNull();
+    // A take saved when the instrument had a diminished chord plays the minor chord.
+    expect(parseChordCode('Bbdim')).toEqual({ root: 'Bb', quality: 'minor' });
   });
 
   it('keeps an event just before the end inside the loop when rounding', () => {

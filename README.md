@@ -14,16 +14,16 @@ The web version is published at https://omnichord.miio.dev. See Credits in the a
 
 ## Playing
 
-| Keys                               | Plays                                                                      |
-| ---------------------------------- | -------------------------------------------------------------------------- |
-| <kbd>Q</kbd> ... <kbd>O</kbd>      | major chords E♭ B♭ F C G D A E B                                           |
-| <kbd>A</kbd> ... <kbd>L</kbd>      | minor chords                                                               |
-| <kbd>Z</kbd> ... <kbd>.</kbd>      | 7th chords                                                                 |
-| two or three buttons of one column | maj7 (major + 7th), m7 (minor + 7th), dim (major + minor), aug (all three) |
-| <kbd>1</kbd> ... <kbd>=</kbd>      | the 12 strumplate zones, low to high                                       |
-| <kbd>Space</kbd>                   | rhythm start / stop                                                        |
-| <kbd>Enter</kbd>                   | loop: record, close the loop, overdub                                      |
-| <kbd>Esc</kbd>                     | stop everything                                                            |
+| Keys                               | Plays                                                 |
+| ---------------------------------- | ----------------------------------------------------- |
+| <kbd>Q</kbd> ... <kbd>O</kbd>      | major chords E♭ B♭ F C G D A E B                      |
+| <kbd>A</kbd> ... <kbd>L</kbd>      | minor chords                                          |
+| <kbd>Z</kbd> ... <kbd>.</kbd>      | 7th chords                                            |
+| two or three buttons of one column | maj7 (major + 7th), m7 (minor + 7th), aug (all three) |
+| <kbd>1</kbd> ... <kbd>=</kbd>      | the 12 strumplate zones, low to high                  |
+| <kbd>Space</kbd>                   | rhythm start / stop                                   |
+| <kbd>Enter</kbd>                   | loop: record, close the loop, overdub                 |
+| <kbd>Esc</kbd>                     | stop everything                                       |
 
 Any number of keys can be held together. Keys work by position, so the layout is the same on any
 keyboard language. The chord buttons can also be clicked or touched, and the strumplate strummed

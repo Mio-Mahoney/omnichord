@@ -8,14 +8,13 @@ const chord = (symbol: string) => parseChordSymbol(symbol);
 
 describe('numeral', () => {
   it('names the chords of C major', () => {
-    expect(['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim'].map((s) => numeral(chord(s), C))).toEqual([
+    expect(['C', 'Dm', 'Em', 'F', 'G', 'Am'].map((s) => numeral(chord(s), C))).toEqual([
       'I',
       'ii',
       'iii',
       'IV',
       'V',
       'vi',
-      'vii°',
     ]);
   });
 
@@ -32,7 +31,7 @@ describe('numeral', () => {
       const written = p.chart
         .split(/\s+/)
         .filter((t) => t !== '' && t !== '|')
-        .map((t) => parseToken(t).chord.replace(/^b/, '♭').replace(/dim$/, '°'));
+        .map((t) => parseToken(t).chord.replace(/^b/, '♭'));
       for (let shift = 0; shift < 12; shift++) {
         const piece = progressionPiece(p, shift);
         expect(pieceSteps(piece).map((s) => numeral(s.chord, piece.tonic))).toEqual(written);
@@ -90,7 +89,6 @@ describe('chordTones', () => {
     expect(names('C')).toEqual(['C', 'E', 'G']);
     expect(names('E', keySpelling(4, false))).toEqual(['E', 'G♯', 'B']);
     expect(names('Ebm7', keySpelling(1, false))).toEqual(['E♭', 'G♭', 'B♭', 'D♭']);
-    expect(names('Bdim')).toEqual(['B', 'D', 'F']);
     expect(names('Caug')).toEqual(['C', 'E', 'G♯']);
     expect(names('F#m', keySpelling(9, false))).toEqual(['F♯', 'A', 'C♯']);
   });
