@@ -126,42 +126,44 @@ const ROLE_LETTER: Readonly<Record<Role, string>> = { home: 'T', away: 'S', tens
 
 function ButtonMarks({ marks, overlay }: { marks: readonly ButtonMark[]; overlay: Overlay }) {
   const steps = overlay.showSteps ? [...new Set(marks.flatMap((m) => m.steps))].sort((a, b) => a - b) : [];
+  // One box over the button's face, sized by the button, so every label is set to fit its width.
   return (
-    <>
-      <span className="chord-button-mark" aria-hidden="true">
+    <span className="chord-button-face" aria-hidden="true">
+      <span className="chord-button-mark" data-letters={overlay.mode === 'theory' || undefined}>
         {marks.map((m, i) => (
           <span key={m.numeral} data-role={m.role}>
             {i > 0 && <span className="chord-button-mark-or"> / </span>}
-            <Numeral numeral={m.numeral} />
-            {overlay.mode === 'theory' && ROLE_LETTER[m.role] && <sup>{ROLE_LETTER[m.role]}</sup>}
+            <Numeral numeral={m.numeral} letter={overlay.mode === 'theory' ? ROLE_LETTER[m.role] : ''} />
           </span>
         ))}
       </span>
       {steps.length > 0 && (
-        <span className="chord-button-steps" aria-hidden="true">
-          {steps.map((s, i) => (
+        <span className="chord-button-steps">
+          {steps.map((s) => (
             <span key={s} data-current={s === overlay.current || undefined}>
-              {i > 0 && '·'}
               {s + 1}
             </span>
           ))}
         </span>
       )}
-    </>
+    </span>
   );
 }
 
 /**
- * A numeral with its chord type apart ("I" and "maj7"), so a narrow button can set the type smaller
- * under the degree instead of letting it run into the next column.
+ * A numeral with its chord type apart ("I" and "maj7"), so the type can be set smaller under the
+ * degree: "♭VImaj7" on one line is wider than a button. The function letter of the theory view
+ * stays beside the degree.
  */
-function Numeral({ numeral }: { numeral: string }) {
+function Numeral({ numeral, letter }: { numeral: string; letter: string }) {
   const match = /^([♭♯]?[IViv]+)(.*)$/.exec(numeral);
-  if (!match?.[2]) return numeral;
+  const degree = match?.[1] ?? numeral;
+  const type = match?.[2] ?? '';
   return (
     <>
-      {match[1]}
-      <span className="chord-button-mark-type">{match[2]}</span>
+      {degree}
+      {letter && <sup>{letter}</sup>}
+      {type && <span className="chord-button-mark-type">{type}</span>}
     </>
   );
 }

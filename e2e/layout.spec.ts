@@ -101,3 +101,72 @@ test('the display keeps one size whatever it shows', async ({ page }) => {
       .evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth)),
   ).toBe(true);
 });
+
+/** The labels on `.chord-button`s that are not drawn whole inside their own button. */
+function spilledLabels(): string[] {
+  const spilled: string[] = [];
+  for (const button of document.querySelectorAll('.chord-button[data-marked]')) {
+    const b = button.getBoundingClientRect();
+    const key = button.querySelector('.chord-button-key');
+    const k = key && getComputedStyle(key).display !== 'none' ? key.getBoundingClientRect() : null;
+    for (const label of button.querySelectorAll('.chord-button-mark, .chord-button-steps')) {
+      // The boxes of the text as drawn, which a label's own box does not bound when it overflows.
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const boxes = [...range.getClientRects()].filter((r) => r.width > 0);
+      const outside = boxes.some(
+        (r) => r.left < b.left + 1 || r.right > b.right - 1 || r.top < b.top + 1 || r.bottom > b.bottom - 1,
+      );
+      const onKey =
+        k && boxes.some((r) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top);
+      if (outside || onKey) {
+        spilled.push(
+          `${label.textContent} on ${button.getAttribute('aria-label')}${onKey ? ' (over its key)' : ''}`,
+        );
+      }
+    }
+  }
+  return spilled;
+}
+
+for (const size of [WINDOWS[0], WINDOWS[2], WINDOWS[4]]) {
+  test(`every library piece's labels fit inside their chord buttons at ${size.width}×${size.height}`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize(size);
+    await openInstrument(page);
+    const spilled: string[] = [];
+    let labelled = 0;
+    for (const tab of ['songs', 'progressions']) {
+      await page.evaluate((h) => {
+        window.location.hash = h;
+      }, `#/learn/${tab}`);
+      const links = page.locator('.library-list a');
+      await expect(links.first()).toBeVisible();
+      const pieces = await links.evaluateAll((as) =>
+        as.map((a) => ({
+          href: a.getAttribute('href') ?? '',
+          title: a.querySelector('b')?.textContent ?? '',
+        })),
+      );
+      expect(pieces.length).toBeGreaterThan(10);
+      for (const piece of pieces) {
+        await page.evaluate((h) => {
+          window.location.hash = h;
+        }, piece.href);
+        await expect(page.locator('.practice-title b')).toHaveText(piece.title);
+        for (const mode of ['Plain words', 'Music theory']) {
+          const toggle = page.locator('.explain-switch button', { hasText: mode });
+          await toggle.click();
+          await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+          labelled += await page.locator('.chord-button[data-marked]').count();
+          for (const label of await page.evaluate(spilledLabels))
+            spilled.push(`${piece.title}, ${mode}: ${label}`);
+        }
+      }
+    }
+    expect(labelled).toBeGreaterThan(200); // every piece was opened and drawn
+    expect(spilled).toEqual([]);
+  });
+}

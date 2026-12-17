@@ -1198,37 +1198,73 @@ a:focus-visible {
   background: linear-gradient(#fffdf8 30%, var(--role-tint));
 }
 
-.chord-button-mark,
-.chord-button-steps {
+/*
+ * The labels sit in one box over the button's face, stacked from the top: each numeral with its
+ * chord type small beneath it, then the steps. The box is a size container, so the numerals are set
+ * to the button's width: the widest one ("♭VII" with its function letter) fits a 37px button.
+ */
+.chord-button-face {
   position: absolute;
+  inset: 5px 3px 4px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  container-type: inline-size;
+  text-align: left;
   pointer-events: none;
 }
 
+/* Set so "♭VII" fits the button's width, with room for its function letter in the theory view. */
 .chord-button-mark {
-  top: 5px;
-  left: 7px;
   font-weight: 800;
-  font-size: clamp(0.85rem, 1.6vw, 1.3rem);
+  font-size: min(1.3rem, 50cqi);
   line-height: 1;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
-.chord-button-mark [data-role] {
+.chord-button-mark[data-letters] {
+  font-size: min(1.3rem, 42cqi);
+}
+
+.chord-button-mark > [data-role] {
+  display: block;
   color: var(--role);
+}
+
+.chord-button-mark > [data-role] + [data-role] {
+  margin-top: 3px;
+}
+
+/* The " / " between two numerals on one button: they are on lines of their own here. */
+.chord-button-mark-or {
+  display: none;
+}
+
+.chord-button-mark-type {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.64em;
+  letter-spacing: -0.03em;
 }
 
 .chord-button-mark sup {
   margin-left: 1px;
   font-size: 0.62em;
   font-weight: 700;
+  line-height: 1;
+  vertical-align: top;
 }
 
+/* The steps wrap onto more lines on a narrow button, so they are spaced apart, not joined by dots. */
 .chord-button-steps {
-  top: calc(10px + 1.3rem);
-  left: 4px;
-  max-width: calc(100% - 8px);
-  padding: 1px 3px 2px;
-  border-radius: 999px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: 0.25em;
+  max-width: 100%;
+  padding: 1px 2px 2px;
+  border-radius: 8px;
   background: var(--display-bg);
   color: var(--display-ink);
   font:
@@ -1236,6 +1272,8 @@ a:focus-visible {
     SFMono-Regular,
     Menlo,
     monospace;
+  /* A touch smaller on buttons narrower than a 1024px window gives them, to stay clear of the key. */
+  font-size: clamp(0.6rem, 42cqi, 0.72rem);
   white-space: nowrap;
 }
 
@@ -1971,40 +2009,33 @@ a:focus-visible {
     letter-spacing: -0.03em;
   }
 
-  /* Chord buttons: the degree, with the chord type small beneath it and the steps at the bottom. */
-  .chord-button-mark {
-    top: 4px;
-    right: 1px;
-    left: 2px;
-    font-size: 0.72rem;
-    letter-spacing: -0.02em;
-    white-space: normal;
+  /* Chord buttons: tighter labels, the function letter in the corner and the steps at the bottom. */
+  .chord-button-face {
+    inset: 4px 1px 3px 2px;
+    gap: 2px;
   }
 
-  .chord-button-mark > [data-role] {
-    display: block;
+  .chord-button-mark,
+  .chord-button-mark[data-letters] {
+    font-size: min(0.72rem, 42cqi);
   }
 
   .chord-button-mark > [data-role] + [data-role] {
     margin-top: 2px;
   }
 
-  .chord-button-mark-or {
-    display: none;
-  }
-
   .chord-button-mark-type {
-    display: block;
-    font-size: 0.5rem;
+    margin-top: 0;
+    font-size: 0.7em;
     letter-spacing: -0.04em;
   }
 
   .chord-button-mark sup {
     position: absolute;
     top: 0;
-    right: 1px;
+    right: 0;
+    margin: 0;
     font-size: 0.5rem;
-    line-height: 1;
   }
 
   .chord-button-mark > [data-role] + [data-role] sup {
@@ -2012,10 +2043,7 @@ a:focus-visible {
   }
 
   .chord-button-steps {
-    top: auto;
-    bottom: 3px;
-    left: 1px;
-    max-width: calc(100% - 2px);
+    margin-top: auto;
     padding: 0 2px 1px;
     font-size: 0.56rem;
     letter-spacing: -0.04em;
