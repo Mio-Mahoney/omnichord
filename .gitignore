@@ -24,3 +24,7 @@ npm-debug.log*
 
 # Cloudflare (wrangler) local state
 .wrangler
+
+# AgentsRoom local state
+.mcp.json
+.agentsroom/
