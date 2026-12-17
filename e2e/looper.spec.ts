@@ -204,3 +204,29 @@ test('a loop exports as a WAV file with sound in it', async ({ page }) => {
   expect(peak).toBeGreaterThan(1000);
   await expect(dialog.getByRole('status')).toHaveText(/Exported/);
 });
+
+test('a take file with a made-up chord code is refused instead of loaded', async ({ page }) => {
+  await openInstrument(page);
+  await page.getByRole('button', { name: 'Takes…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Takes' });
+  const take = {
+    format: 'online-omnichord-take',
+    version: 1,
+    name: 'Damaged',
+    savedAt: new Date(0).toISOString(),
+    length: 4,
+    bar: null,
+    rhythm: null,
+    // "toString" is a name every object has, not a chord type.
+    chords: [[0, 'CtoString']],
+    layers: [[[1, 60]]],
+  };
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'damaged.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(take)),
+  });
+  await expect(dialog.getByRole('status')).toHaveText('That file is not a take file, or it is damaged.');
+  await expect(dialog.getByText('No saved takes yet.')).toBeVisible();
+  expect(await loopPhase(page)).toBe('empty');
+});

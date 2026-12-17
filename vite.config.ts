@@ -15,7 +15,8 @@ export default defineConfig({
       manifest: {
         name: 'Online Omnichord',
         short_name: 'Omnichord',
-        description: 'A browser omnichord: chord buttons, strumplate harp and rhythm section.',
+        description:
+          'Play an omnichord in your browser: chord buttons, a strumplate harp, a rhythm section and a looper, with songs to learn.',
         start_url: './',
         scope: './',
         display: 'standalone',
@@ -31,6 +32,8 @@ export default defineConfig({
       workbox: {
         // Precache the whole app including every sample, so it plays offline after the first visit.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,mp3}'],
+        // The link-preview image is for crawlers, not for playing.
+        globIgnores: ['og-image.png'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         cleanupOutdatedCaches: true,
       },

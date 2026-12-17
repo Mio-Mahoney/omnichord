@@ -217,7 +217,9 @@ export function parseChordCode(code: string): Chord | null {
   if (!root) return null;
   const rest = code.slice(root.length);
   const quality =
-    (Object.keys(QUALITY_CODE) as Quality[]).find((q) => QUALITY_CODE[q] === rest) ?? LEGACY_QUALITY[rest];
+    (Object.keys(QUALITY_CODE) as Quality[]).find((q) => QUALITY_CODE[q] === rest) ??
+    // Own keys only: "toString" or "__proto__" from a damaged file must not read as a chord.
+    (Object.hasOwn(LEGACY_QUALITY, rest) ? LEGACY_QUALITY[rest] : undefined);
   return quality ? { root, quality } : null;
 }
 

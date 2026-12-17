@@ -30,25 +30,28 @@ export function Display({ spelling = USUAL_SPELLING }: { spelling?: Spelling }) 
       <div className="display-chord" data-dim={!sounding || undefined}>
         {soundingName(toSoundingChord(sounding ?? state.harpChord, settings.transpose), spelling)}
       </div>
+      {/* Two fixed lines, every slot always there (lit or dim), so the screen never changes size. */}
       <div className="display-info">
-        <span data-on={settings.memory || undefined}>MEM</span>
-        {settings.transpose !== 0 && (
-          <span data-on title="Transpose">
+        <div className="display-line">
+          <span data-on={settings.memory || undefined}>MEM</span>
+          <span data-on={settings.transpose !== 0 || undefined} title="Transpose">
             TR{formatTranspose(settings.transpose)}
           </span>
-        )}
-        <span
-          className="display-loop"
-          data-on={(phase !== 'empty' && phase !== 'stopped') || undefined}
-          data-blink={phase === 'armed' || undefined}
-          data-rec={phase === 'recording' || phase === 'overdubbing' || undefined}
-        >
-          {LOOP_LABEL[phase]}
-        </span>
-        <span>
-          {rhythm?.name ?? ''} {settings.tempo}
-        </span>
-        <span data-on={state.rhythmPlaying || undefined}>{state.rhythmPlaying ? '▶' : '■'}</span>
+          <span
+            className="display-loop"
+            data-on={(phase !== 'empty' && phase !== 'stopped') || undefined}
+            data-blink={phase === 'armed' || undefined}
+            data-rec={phase === 'recording' || phase === 'overdubbing' || undefined}
+          >
+            {LOOP_LABEL[phase]}
+          </span>
+        </div>
+        <div className="display-line">
+          <span>
+            {rhythm?.name ?? ''} {settings.tempo}
+          </span>
+          <span data-on={state.rhythmPlaying || undefined}>{state.rhythmPlaying ? '▶' : '■'}</span>
+        </div>
       </div>
       {status.state === 'loading' && (
         <div className="display-loading">

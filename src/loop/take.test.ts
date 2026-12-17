@@ -140,6 +140,10 @@ describe('take files', () => {
     expect(parseChordCode('H7')).toBeNull();
     // A take saved when the instrument had a diminished chord plays the minor chord.
     expect(parseChordCode('Bbdim')).toEqual({ root: 'Bb', quality: 'minor' });
+    // Names every object inherits are not chord codes.
+    for (const name of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      expect(parseChordCode(`C${name}`)).toBeNull();
+    }
   });
 
   it('keeps an event just before the end inside the loop when rounding', () => {
@@ -168,6 +172,7 @@ describe('take files', () => {
       { ...good, length: -1 },
       { ...good, chords: [[1, 'C']] }, // must start at 0
       { ...good, chords: [[0, 'Q']] },
+      { ...good, chords: [[0, 'CtoString']] },
       { ...good, layers: [] },
       { ...good, layers: [[[9, 60]]] }, // past the end
       { ...good, layers: [[[-0.5, 60]]] },

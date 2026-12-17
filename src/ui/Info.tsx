@@ -5,8 +5,8 @@ export function Info() {
   return (
     <main className="info">
       <header>
-        <h1 tabIndex={-1}>The real thing is way more fun</h1>
-        <p>But if you want to use this, here is how.</p>
+        <h1 tabIndex={-1}>How to play</h1>
+        <p>Every control, with the keys, mouse and touch gestures that play it.</p>
         <a className="info-back" href="#/">
           ← Back to the instrument
         </a>
@@ -206,7 +206,14 @@ export function Info() {
           personal, modified copy. Omnichord is a trademark of Suzuki; this project is not affiliated with
           Suzuki.
         </p>
+        <p>
+          The real thing is way more fun, so if you enjoy this one, try to get your hands on an omnichord.
+        </p>
       </section>
+
+      <a className="info-back info-back-end" href="#/">
+        ← Back to the instrument
+      </a>
     </main>
   );
 }
