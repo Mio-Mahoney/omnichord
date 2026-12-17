@@ -11,5 +11,9 @@ desktop/release
 desktop/test-results
 src/audio/sampleManifest.json
 Omnichord.gif
-.impeccable/hook.cache.json
+.impeccable
 .wrangler
+
+# Local agent and editor tooling (not project source)
+.agentsroom
+.claude

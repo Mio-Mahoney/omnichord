@@ -102,7 +102,11 @@ for (const { name, viewport } of SIZES) {
       await expect(title).toBeVisible();
       await expect.poll(() => scrollY(page)).toBe(0);
       await expectOnScreen(page, title, 'instructions title on screen');
-      await expectOnScreen(page, page.getByRole('link', { name: /Back to the instrument/ }), 'Back link');
+      await expectOnScreen(
+        page,
+        page.getByRole('link', { name: /Back to the instrument/ }).first(),
+        'Back link',
+      );
       await expect(title).toBeFocused();
 
       // From the instructions, the library link lands on the library, not at the old offset.

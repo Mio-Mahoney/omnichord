@@ -10,10 +10,12 @@ import {
 } from '../audio/synthVoices';
 import { TEMPO_RANGE, TRANSPOSE_RANGE, type Part } from '../instrument/Instrument';
 import { formatTranspose } from '../music/theory';
-import { LoopControls } from './LoopControls';
 import { useInstrumentState, useServices } from './context';
 
-/** The left-hand panel: memory, voices, volumes, transpose, sustain, expression and the rhythm section. */
+/**
+ * The left-hand panel: memory, voices, volumes, transpose, sustain, the rhythm section and expression.
+ * The looper lives under the chord buttons (see LoopControls).
+ */
 export function Controls() {
   const { instrument } = useServices();
   const { settings, rhythmPlaying } = useInstrumentState();
@@ -31,6 +33,7 @@ export function Controls() {
     />
   );
 
+  // Expression comes last: in a window too short for the whole panel, the rhythm section stays in view.
   return (
     <div className="controls">
       <Group title="Chord">
@@ -84,49 +87,6 @@ export function Controls() {
           display={settings.sustain >= 0.98 ? 'max' : `${Math.round(settings.sustain * 10)}`}
           onChange={(v) => {
             instrument.setSustain(v);
-          }}
-        />
-      </Group>
-
-      <Group title="Expression">
-        <Slider
-          label="Vibrato"
-          min={0}
-          max={1}
-          step={0.01}
-          value={settings.vibrato}
-          display={`${Math.round(settings.vibrato * 10)}`}
-          onChange={(v) => {
-            instrument.setVibrato(v);
-          }}
-        />
-        <Slider
-          label="Speed"
-          min={0}
-          max={1}
-          step={0.01}
-          value={settings.vibratoSpeed}
-          display={`${Math.round(settings.vibratoSpeed * 10)}`}
-          onChange={(v) => {
-            instrument.setVibratoSpeed(v);
-          }}
-        />
-        <Slider
-          label="Tone"
-          min={0}
-          max={1}
-          step={0.01}
-          value={settings.tone}
-          display={signed(Math.round((settings.tone - 0.5) * 10))}
-          onChange={(v) => {
-            instrument.setTone(v);
-          }}
-        />
-        <Toggle
-          label="Trackpad"
-          on={settings.trackpad}
-          onChange={(on) => {
-            instrument.setTrackpad(on);
           }}
         />
       </Group>
@@ -189,8 +149,47 @@ export function Controls() {
         {volume('rhythm', 'Volume')}
       </Group>
 
-      <Group title="Loop">
-        <LoopControls />
+      <Group title="Expression">
+        <Slider
+          label="Vibrato"
+          min={0}
+          max={1}
+          step={0.01}
+          value={settings.vibrato}
+          display={`${Math.round(settings.vibrato * 10)}`}
+          onChange={(v) => {
+            instrument.setVibrato(v);
+          }}
+        />
+        <Slider
+          label="Speed"
+          min={0}
+          max={1}
+          step={0.01}
+          value={settings.vibratoSpeed}
+          display={`${Math.round(settings.vibratoSpeed * 10)}`}
+          onChange={(v) => {
+            instrument.setVibratoSpeed(v);
+          }}
+        />
+        <Slider
+          label="Tone"
+          min={0}
+          max={1}
+          step={0.01}
+          value={settings.tone}
+          display={signed(Math.round((settings.tone - 0.5) * 10))}
+          onChange={(v) => {
+            instrument.setTone(v);
+          }}
+        />
+        <Toggle
+          label="Trackpad"
+          on={settings.trackpad}
+          onChange={(on) => {
+            instrument.setTrackpad(on);
+          }}
+        />
       </Group>
     </div>
   );

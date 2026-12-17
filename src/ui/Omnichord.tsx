@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { USUAL_SPELLING, type SoundingChord } from '../library/chart';
 import { learnHref, type LearnRoute } from '../library/route';
 import { reloadWithUpdate } from '../pwa';
@@ -6,12 +6,14 @@ import { ChordButtons } from './ChordButtons';
 import { Controls } from './Controls';
 import { Display } from './Display';
 import { Library, PracticeBar } from './Learn';
+import { LoopControls } from './LoopControls';
 import { Strumplate } from './Strumplate';
 import { stopAll, usePwaState, useServices } from './context';
 import { useExplain } from './explain';
 import { useOverlay } from './overlay';
 import { useKeyboard } from './useKeyboard';
 import { usePractice } from './usePractice';
+import { useScrollHint } from './useScrollHint';
 import { useTrackpad } from './useTrackpad';
 
 /** The instrument, with the learning library under it when `learn` is set. */
@@ -33,6 +35,8 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
   const previewChord = (chord: SoundingChord | null) => {
     setShown({ pieceKey, chord });
   };
+  const controlsRef = useRef<HTMLElement>(null);
+  useScrollHint(controlsRef);
   useKeyboard();
   useTrackpad();
 
@@ -43,7 +47,7 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
       )}
       {/* Focusable from code only: where keyboard focus lands on returning to the instrument. */}
       <div className="instrument" role="group" aria-label="Omnichord" tabIndex={-1}>
-        <section className="panel panel-controls" aria-label="Controls">
+        <section ref={controlsRef} className="panel panel-controls" aria-label="Controls">
           <Controls />
         </section>
         <section className="panel panel-chords" aria-label="Chords">
@@ -52,6 +56,7 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
             <Display spelling={spelling} />
           </header>
           <ChordButtons target={practice?.target ?? null} overlay={overlay.buttons} spelling={spelling} />
+          <LoopControls />
         </section>
         <section className="panel panel-strum" aria-label="Strumplate">
           <Strumplate guide={overlay.plate} />

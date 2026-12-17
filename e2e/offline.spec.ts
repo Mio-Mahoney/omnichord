@@ -19,6 +19,6 @@ test('after one visit the instrument loads and plays with no network', async ({ 
   await page.keyboard.press('Digit1');
   expect(await harpNotes(page)).toEqual([55]);
   await page.goto('./#/info');
-  await expect(page.getByRole('heading', { name: 'The real thing is way more fun' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
   await context.setOffline(false);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LoopProgress, LooperState } from '../loop/Looper';
 import type { Take } from '../loop/take';
@@ -7,13 +7,17 @@ import { useInstrumentState, useLooperState, useServices } from './context';
 
 const CLEAR_CONFIRM_MS = 3000;
 
-/** The Loop group of the controls panel: Rec/Dub, Play/Stop, Undo, Clear, progress and takes. */
+/**
+ * The looper strip under the chord buttons: Rec/Dub, Play/Stop, Undo, Clear, progress and takes. It sits
+ * in the chord panel, where it is always in view, rather than at the foot of the controls panel.
+ */
 export function LoopControls() {
   const { looper } = useServices();
   const state = useLooperState();
   const { phase } = state;
   const [confirmClear, setConfirmClear] = useState(false);
   const [takesOpen, setTakesOpen] = useState(false);
+  const titleId = useId();
 
   useEffect(() => {
     if (!confirmClear) return;
@@ -31,7 +35,10 @@ export function LoopControls() {
   const sounding = phase === 'playing' || phase === 'overdubbing';
 
   return (
-    <>
+    <section className="loop-deck" aria-labelledby={titleId}>
+      <h2 id={titleId} className="loop-deck-title">
+        Loop
+      </h2>
       <div className="loop-buttons">
         <button
           type="button"
@@ -112,7 +119,7 @@ export function LoopControls() {
           />,
           document.body,
         )}
-    </>
+    </section>
   );
 }
 
