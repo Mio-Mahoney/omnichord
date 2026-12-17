@@ -230,3 +230,53 @@ test('a take file with a made-up chord code is refused instead of loaded', async
   await expect(dialog.getByText('No saved takes yet.')).toBeVisible();
   expect(await loopPhase(page)).toBe('empty');
 });
+
+test('saved takes that cannot be read are reported and kept, not silently dropped', async ({ page }) => {
+  const file = (name: string, code: string) => ({
+    format: 'online-omnichord-take',
+    version: 1,
+    name,
+    savedAt: new Date(0).toISOString(),
+    length: 4,
+    bar: null,
+    rhythm: null,
+    chords: [[0, code]],
+    layers: [[[1, 60]]],
+  });
+  const library = [
+    { id: 'good', file: file('Good take', 'C') },
+    // A chord suffix can match an inherited property such as "toString".
+    { id: 'bad', file: file('Bad take', 'CtoString') },
+    // Takes from before the diminished chord was removed play it as minor.
+    { id: 'old', file: file('Old dim take', 'Cdim') },
+  ];
+  await page.addInitScript(
+    ([lib, working]) => {
+      localStorage.setItem('online-omnichord:takes:v1', lib);
+      localStorage.setItem('online-omnichord:take:v1', working);
+    },
+    [JSON.stringify(library), JSON.stringify(file('Working take', 'C__proto__'))] as const,
+  );
+  await openInstrument(page);
+  expect(await loopPhase(page)).toBe('empty');
+
+  await page.getByRole('button', { name: 'Takes…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Takes' });
+  await expect(
+    dialog.getByText('The loop from your last visit could not be read, so it was not restored.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(
+      '1 saved take could not be read. It may be damaged, or from a newer version of the app. It is kept in this browser, not deleted.',
+    ),
+  ).toBeVisible();
+  await expect(dialog.locator('.takes-name')).toHaveText(['Good take', 'Old dim take']);
+
+  await dialog.getByRole('button', { name: 'Load Old dim take', exact: true }).click();
+  expect((await loopState(page)).take?.chords[0]?.chord).toEqual({ root: 'C', quality: 'minor' });
+  // The unreadable take is still stored.
+  const stored = await page.evaluate(() => localStorage.getItem('online-omnichord:takes:v1'));
+  expect(JSON.parse(stored ?? '[]')).toEqual(library);
+});

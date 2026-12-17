@@ -851,6 +851,11 @@ a:focus-visible {
   color: var(--ink-soft);
 }
 
+/* Takes this version cannot read. A darker red than the status line's: it sits on the inset panel. */
+.takes-unreadable {
+  color: #9c1f18;
+}
+
 .takes-list {
   display: flex;
   flex-direction: column;

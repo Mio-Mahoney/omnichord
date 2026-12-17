@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { SavedTake } from '../loop/storage';
+import type { SavedTake, TakeLibrary } from '../loop/storage';
 import type { Take } from '../loop/take';
 import { useInstrumentState, useLooperState, useServices } from './context';
 import { describeTake, downloadBlob, exportFits, readTakeFile, takeToJsonBlob, takeToWav } from './takeFiles';
@@ -17,7 +17,10 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
   const titleId = useId();
   const nameId = useId();
   const repeatsId = useId();
-  const [saved, setSaved] = useState<SavedTake[]>(() => takes.list());
+  const [library, setLibrary] = useState<TakeLibrary>(() => takes.library());
+  const saved = library.takes;
+  // Read once: recording a new loop replaces the unreadable one.
+  const [workingLost] = useState(() => takes.workingIsUnreadable());
   const [name, setName] = useState(() => takes.nextName());
   const [repeats, setRepeats] = useState<number>(4);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
@@ -34,7 +37,7 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
   }, [instrument]);
 
   const refresh = () => {
-    setSaved(takes.list());
+    setLibrary(takes.library());
   };
   const fail = (e: unknown) => {
     const text =
@@ -188,18 +191,29 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
               {!fits && <p className="takes-meta">Too long to export that many times: choose fewer.</p>}
             </>
           ) : (
-            <p className="takes-meta">
-              {recordingNow
-                ? 'Finish recording to save the loop.'
-                : 'Record a loop with Rec to save it here.'}
-            </p>
+            <>
+              {!recordingNow && workingLost && (
+                <p className="takes-meta takes-unreadable">
+                  The loop from your last visit could not be read, so it was not restored. It is replaced when
+                  you record a new loop.
+                </p>
+              )}
+              <p className="takes-meta">
+                {recordingNow
+                  ? 'Finish recording to save the loop.'
+                  : 'Record a loop with Rec to save it here.'}
+              </p>
+            </>
           )}
         </section>
 
         <section className="takes-section" aria-label="Saved takes">
           <h3>Saved</h3>
+          {library.unreadable !== 0 && (
+            <p className="takes-meta takes-unreadable">{unreadableNotice(library.unreadable)}</p>
+          )}
           {saved.length === 0 ? (
-            <p className="takes-meta">No saved takes yet.</p>
+            library.unreadable === 0 && <p className="takes-meta">No saved takes yet.</p>
           ) : (
             <ul className="takes-list">
               {saved.map((entry) => (
@@ -301,6 +315,16 @@ function DeleteButton({ label, onDelete }: { label: string; onDelete: () => void
       {confirm ? 'Sure?' : 'Delete'}
     </button>
   );
+}
+
+/** Says that saved takes could not be read, and that they are still there. */
+function unreadableNotice(unreadable: number | 'all'): string {
+  if (unreadable === 'all') {
+    return 'The saved takes in this browser could not be read: the list is damaged. It is kept, not deleted.';
+  }
+  return unreadable === 1
+    ? '1 saved take could not be read. It may be damaged, or from a newer version of the app. It is kept in this browser, not deleted.'
+    : `${unreadable} saved takes could not be read. They may be damaged, or from a newer version of the app. They are kept in this browser, not deleted.`;
 }
 
 function formatDate(iso: string): string {

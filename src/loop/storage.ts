@@ -5,12 +5,23 @@ import { parseTakeFile, takeToFile, type Take } from './take';
 
 const WORKING_KEY = 'online-omnichord:take:v1';
 const LIBRARY_KEY = 'online-omnichord:takes:v1';
+/** Where a saved-takes list that cannot be read at all is kept before a new list replaces it. */
+const UNREADABLE_LIBRARY_KEY = 'online-omnichord:takes:v1:unreadable';
 
 export interface SavedTake {
   readonly id: string;
   readonly name: string;
   readonly savedAt: string;
   readonly take: Take;
+}
+
+/**
+ * The saved takes this version can read, and how many it cannot: damaged, or saved by a newer version.
+ * Those stay in storage untouched. `'all'` means the list itself cannot be read.
+ */
+export interface TakeLibrary {
+  readonly takes: SavedTake[];
+  readonly unreadable: number | 'all';
 }
 
 export class TakeStorage {
@@ -24,6 +35,19 @@ export class TakeStorage {
     return this.read(WORKING_KEY, (data) => parseTakeFile(data)?.take ?? null);
   }
 
+  /**
+   * Whether a working take is stored that cannot be read (damaged, or from a newer version). It is
+   * left in place until the next loop replaces it.
+   */
+  workingIsUnreadable(): boolean {
+    try {
+      const raw = this.storage?.getItem(WORKING_KEY);
+      return raw != null && parseTakeFile(parseJson(raw)) === null;
+    } catch {
+      return false;
+    }
+  }
+
   /** Saves (or with null, removes) the working take. Failure is not fatal: it is a convenience. */
   saveWorking(take: Take | null): void {
     try {
@@ -35,19 +59,28 @@ export class TakeStorage {
   }
 
   list(): SavedTake[] {
-    return (
-      this.read(LIBRARY_KEY, (data) => {
-        if (!Array.isArray(data)) return [];
-        const takes: SavedTake[] = [];
-        for (const entry of data as unknown[]) {
-          if (typeof entry !== 'object' || entry === null) continue;
-          const { id, file } = entry as { id?: unknown; file?: unknown };
-          const parsed = parseTakeFile(file);
-          if (typeof id === 'string' && parsed) takes.push({ id, ...parsed });
-        }
-        return takes;
-      }) ?? []
-    );
+    return this.library().takes;
+  }
+
+  library(): TakeLibrary {
+    let raw: string | null;
+    try {
+      raw = this.storage?.getItem(LIBRARY_KEY) ?? null;
+    } catch {
+      return { takes: [], unreadable: 0 };
+    }
+    if (raw === null) return { takes: [], unreadable: 0 };
+    const data = parseJson(raw);
+    if (!Array.isArray(data)) return { takes: [], unreadable: 'all' };
+    const takes: SavedTake[] = [];
+    let unreadable = 0;
+    for (const entry of data as unknown[]) {
+      const { id, file } = isRecord(entry) ? entry : {};
+      const parsed = parseTakeFile(file);
+      if (typeof id === 'string' && parsed) takes.push({ id, ...parsed });
+      else unreadable++;
+    }
+    return { takes, unreadable };
   }
 
   /** Saves a take under a name. Throws if storage is full or unavailable. */
@@ -57,6 +90,7 @@ export class TakeStorage {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const entries = this.rawEntries();
     entries.push({ id, file });
+    this.keepUnreadableList();
     this.storage.setItem(LIBRARY_KEY, JSON.stringify(entries));
     return { id, name, savedAt: file.savedAt, take };
   }
@@ -90,6 +124,17 @@ export class TakeStorage {
     return Array.isArray(data) ? (data as unknown[]) : [];
   }
 
+  /**
+   * A list that cannot be read at all is replaced by the next save, so it is first copied aside
+   * (once), not lost.
+   */
+  private keepUnreadableList(): void {
+    const raw = this.storage?.getItem(LIBRARY_KEY);
+    if (raw == null || Array.isArray(parseJson(raw))) return;
+    if (this.storage?.getItem(UNREADABLE_LIBRARY_KEY) == null)
+      this.storage?.setItem(UNREADABLE_LIBRARY_KEY, raw);
+  }
+
   private read<T>(key: string, parse: (data: unknown) => T): T | null {
     try {
       const raw = this.storage?.getItem(key);
@@ -101,6 +146,15 @@ export class TakeStorage {
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+/** The value stored as JSON text, or undefined when the text is not JSON. */
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined;
+  }
+}
 
 function isEntry(entry: unknown, id: string): entry is Record<string, unknown> {
   return isRecord(entry) && entry.id === id;
