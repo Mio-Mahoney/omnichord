@@ -12,10 +12,7 @@ import { TEMPO_RANGE, TRANSPOSE_RANGE, type Part } from '../instrument/Instrumen
 import { formatTranspose } from '../music/theory';
 import { useInstrumentState, useServices } from './context';
 
-/**
- * The left-hand panel: memory, voices, volumes, transpose, sustain, the rhythm section and expression.
- * The looper lives under the chord buttons (see LoopControls).
- */
+/** The left panel scrolls independently of the looper under the chord buttons. */
 export function Controls() {
   const { instrument } = useServices();
   const { settings, rhythmPlaying } = useInstrumentState();
@@ -33,7 +30,7 @@ export function Controls() {
     />
   );
 
-  // Expression comes last: in a window too short for the whole panel, the rhythm section stays in view.
+  // Keep rhythm controls above Expression so they stay visible in short windows.
   return (
     <div className="controls">
       <Group title="Chord">

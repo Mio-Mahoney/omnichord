@@ -25,16 +25,20 @@ The web version is published at https://omnichord.miio.dev. See Credits in the a
 | <kbd>Enter</kbd>                   | loop: record, close the loop, overdub                 |
 | <kbd>Esc</kbd>                     | stop everything                                       |
 
-Any number of keys can be held together. Keys work by position, so the layout is the same on any
-keyboard language. The chord buttons can also be clicked or touched, and the strumplate strummed
-by dragging across it (several fingers at once on touch screens). The info page in the app
-(`Instructions & info`) explains every control.
+You can hold any number of keys at once. If you hold just major and minor in the same column,
+the last one you pressed plays. Try holding C major, then press C minor. Release C minor to
+hear C major again.
 
-The Loop controls record a chord progression with strumplate notes and play it back while you
-play over it. With the rhythm running, loops start on a bar line and are whole bars long. Overdubs
-add strumplate layers (Undo removes the last). Takes are saved in the browser's local storage, can
-be exported and imported as JSON take files, and render to a WAV file offline with the same sound
-engine.
+The keys follow their physical positions, so the layout stays the same across keyboard languages.
+You can also click or tap the chord buttons and drag across the strumplate to play it. On a touch
+screen, try strumming with several fingers at once. See `Instructions & info` for all the controls.
+
+Use the Loop controls to record chords and strumplate notes, then play along with the recording.
+When the rhythm is running, loops start on a bar line and last a whole number of bars. Each
+overdub adds a strumplate layer. Undo removes the last layer.
+
+Your browser saves takes in local storage. You can export and import takes as JSON files or
+render a WAV file offline with the same sound engine you hear when you play.
 
 ## Learning library
 

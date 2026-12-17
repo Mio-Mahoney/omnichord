@@ -1,4 +1,4 @@
-import type { CSSProperties, PointerEvent } from 'react';
+import { useRef, type CSSProperties, type PointerEvent } from 'react';
 import { chordKeyLabel } from '../input/keymap';
 import { USUAL_SPELLING, columnName, type Spelling } from '../library/chart';
 import type { Role } from '../library/harmony';
@@ -16,6 +16,7 @@ import { useInstrumentState, useServices } from './context';
 import { roleLabel } from './explain';
 import type { Overlay } from './overlay';
 import { capturePointer } from './pointer';
+import { useFitLabels } from './useFitLabels';
 
 /**
  * The 27 chord buttons: columns of roots, rows of major / minor / 7th, staggered like the instrument.
@@ -40,6 +41,8 @@ export function ChordButtons({
   const previewRows = overlay?.preview ? rowsForQuality(overlay.preview.chord.quality) : [];
   // Columns are labelled with the key they sound in, so a transposed instrument reads true.
   const { transpose } = state.settings;
+  const group = useRef<HTMLDivElement>(null);
+  useFitLabels(group, overlay ? fitKey(overlay) : '');
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>, button: ChordButton) => {
     if (e.button !== 0) return;
@@ -55,6 +58,7 @@ export function ChordButtons({
 
   return (
     <div
+      ref={group}
       className="chord-buttons"
       role="group"
       aria-label="Chord buttons"
@@ -129,7 +133,7 @@ function ButtonMarks({ marks, overlay }: { marks: readonly ButtonMark[]; overlay
   // One box over the button's face, sized by the button, so every label is set to fit its width.
   return (
     <span className="chord-button-face" aria-hidden="true">
-      <span className="chord-button-mark" data-letters={overlay.mode === 'theory' || undefined}>
+      <span className="chord-button-mark">
         {marks.map((m, i) => (
           <span key={m.numeral} data-role={m.role}>
             {i > 0 && <span className="chord-button-mark-or"> / </span>}
@@ -166,6 +170,12 @@ function Numeral({ numeral, letter }: { numeral: string; letter: string }) {
       {type && <span className="chord-button-mark-type">{type}</span>}
     </>
   );
+}
+
+/** Everything that changes the size of the labels drawn for `overlay`, so they are fitted again. */
+function fitKey(overlay: Overlay): string {
+  const marks = [...overlay.marks].map(([id, ms]) => `${id}:${ms.map((m) => m.numeral).join(',')}`);
+  return `${overlay.mode} ${overlay.showSteps ? overlay.current : ''} ${marks.join(' ')}`;
 }
 
 function describeMarks(marks: readonly ButtonMark[], overlay: Overlay): string {

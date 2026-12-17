@@ -30,7 +30,7 @@ export function Display({ spelling = USUAL_SPELLING }: { spelling?: Spelling }) 
       <div className="display-chord" data-dim={!sounding || undefined}>
         {soundingName(toSoundingChord(sounding ?? state.harpChord, settings.transpose), spelling)}
       </div>
-      {/* Two fixed lines, every slot always there (lit or dim), so the screen never changes size. */}
+      {/* Reserve space for dimmed indicators so the display never resizes. */}
       <div className="display-info">
         <div className="display-line">
           <span data-on={settings.memory || undefined}>MEM</span>

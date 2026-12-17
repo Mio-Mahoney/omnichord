@@ -217,7 +217,7 @@ test('a take file with a made-up chord code is refused instead of loaded', async
     length: 4,
     bar: null,
     rhythm: null,
-    // "toString" is a name every object has, not a chord type.
+    // A chord suffix can match an inherited property such as "toString".
     chords: [[0, 'CtoString']],
     layers: [[[1, 60]]],
   };

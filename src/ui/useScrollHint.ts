@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 
-/** Slack for subpixel layouts, so a panel scrolled to its end does not still count as overflowing. */
+/** Allow for fractional scroll positions at the bottom of the panel. */
 const EPSILON = 2;
 
 /** Whether a scrolling box has content below what it shows. */
@@ -13,9 +13,8 @@ export function hasMoreBelow(box: {
 }
 
 /**
- * Marks the scrolling element with `data-more-below` while some of its content is out of sight below,
- * so the styles can show it (a fade at the bottom edge). Follows scrolling and every size change of
- * the element or its content.
+ * Toggle `data-more-below` to show a fade when more controls are below the fold.
+ * Recheck on scroll and whenever the panel or its children resize.
  */
 export function useScrollHint(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {

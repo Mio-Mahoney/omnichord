@@ -53,10 +53,8 @@ export const LOWEST_STRUM_NOTE = 54;
 export const DEFAULT_CHORD: Chord = { root: 'C', quality: 'major' };
 
 /**
- * Combines the rows held for one root, given in the order they were pressed (oldest first):
- * major + 7th = major 7th, minor + 7th = minor 7th, major + minor + 7th = augmented. Major + minor
- * alone is no chord of its own (the instrument has no diminished chord): the one pressed last plays,
- * as with buttons of different columns.
+ * Pass the held rows for one root in press order, oldest first. With just major and minor
+ * held, the last press decides which plays. Adding the 7th row gives an augmented chord.
  */
 export function qualityForRows(rows: readonly Row[]): Quality | null {
   const major = rows.includes('major');

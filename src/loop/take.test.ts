@@ -138,7 +138,7 @@ describe('take files', () => {
     expect(parseChordCode('E')).toEqual({ root: 'E', quality: 'major' });
     expect(parseChordCode('Eb')).toEqual({ root: 'Eb', quality: 'major' });
     expect(parseChordCode('H7')).toBeNull();
-    // A take saved when the instrument had a diminished chord plays the minor chord.
+    // Older takes use the diminished chord code, which now maps to minor.
     expect(parseChordCode('Bbdim')).toEqual({ root: 'Bb', quality: 'minor' });
     // Names every object inherits are not chord codes.
     for (const name of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {

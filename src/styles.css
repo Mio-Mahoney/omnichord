@@ -137,15 +137,15 @@ a:focus-visible {
   gap: 10px;
 }
 
-/* In a window too short for every control, a fade at the bottom says the panel scrolls (macOS hides
-   scroll bars until you scroll). Set by useScrollHint. */
+/* useScrollHint shows a fade when more controls are below the panel's edge.
+   On macOS the scrollbar may stay hidden until you scroll. */
 .panel-controls[data-more-below]::after {
   content: '';
   position: sticky;
   bottom: -12px;
   display: block;
   height: 36px;
-  /* Takes no room (the margins cancel its height), so showing it never changes what overflows. */
+  /* Offset the fade by its height so it cannot cause overflow itself. */
   margin: -36px -12px 0;
   border-radius: 0 0 var(--radius) var(--radius);
   background: linear-gradient(rgb(224 215 196 / 0%), var(--panel) 85%);
@@ -350,7 +350,7 @@ a:focus-visible {
 }
 
 .display-chord {
-  /* Room for the longest name (F♯maj7), so the screen keeps one size whatever is played. */
+  /* Reserve space for F♯maj7 so chord changes never resize the display. */
   width: 6.4ch;
   overflow: hidden;
   white-space: nowrap;
@@ -632,7 +632,7 @@ a:focus-visible {
 
 /* ---- Loop ---------------------------------------------------------------------------------------- */
 
-/* A strip under the chord buttons: title, transport, progress and takes on one row, or two when narrow. */
+/* The looper wraps to two rows on narrow screens. */
 .loop-deck {
   display: flex;
   flex-wrap: wrap;
@@ -1199,13 +1199,15 @@ a:focus-visible {
 }
 
 /*
- * The labels sit in one box over the button's face, stacked from the top: each numeral with its
- * chord type small beneath it, then the steps. The box is a size container, so the numerals are set
- * to the button's width: the widest one ("♭VII" with its function letter) fits a 37px button.
+ * The labels sit in one box over the button's face, from the top: the numerals, then the steps.
+ * useFitLabels picks the layout (`data-layout`) and the font size that set the numerals biggest in
+ * the button: on a tall desktop button each chord type goes small under its degree, on a short wide
+ * one (a tablet) everything goes on one line. Without a layout yet, the stack is drawn.
  */
 .chord-button-face {
   position: absolute;
-  inset: 5px 3px 4px 5px;
+  /* Clear of the key letter in the bottom corner. */
+  inset: 5px 3px 18px 5px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1215,17 +1217,15 @@ a:focus-visible {
   pointer-events: none;
 }
 
-/* Set so "♭VII" fits the button's width, with room for its function letter in the theory view. */
+/* Its own width whatever the button's, so useFitLabels can measure it. */
 .chord-button-mark {
+  flex: none;
+  width: max-content;
   font-weight: 800;
-  font-size: min(1.3rem, 50cqi);
+  font-size: min(1.3rem, 42cqi);
   line-height: 1;
   letter-spacing: -0.02em;
   white-space: nowrap;
-}
-
-.chord-button-mark[data-letters] {
-  font-size: min(1.3rem, 42cqi);
 }
 
 .chord-button-mark > [data-role] {
@@ -1234,23 +1234,39 @@ a:focus-visible {
 }
 
 .chord-button-mark > [data-role] + [data-role] {
-  margin-top: 3px;
+  margin-top: 0.15em;
 }
 
-/* The " / " between two numerals on one button: they are on lines of their own here. */
+/* The " / " between two numerals on one button, shown only when they share a line. */
 .chord-button-mark-or {
   display: none;
 }
 
 .chord-button-mark-type {
-  display: block;
-  margin-top: 1px;
+  margin-left: 0.04em;
   font-size: 0.64em;
   letter-spacing: -0.03em;
 }
 
+.chord-button-face:not([data-layout='lines'], [data-layout='row']) .chord-button-mark-type {
+  display: block;
+  margin: 0.06em 0 0;
+}
+
+.chord-button-face[data-layout='row'] .chord-button-mark > [data-role] {
+  display: inline;
+}
+
+.chord-button-face[data-layout='row'] .chord-button-mark > [data-role] + [data-role] {
+  margin-top: 0;
+}
+
+.chord-button-face[data-layout='row'] .chord-button-mark-or {
+  display: inline;
+}
+
 .chord-button-mark sup {
-  margin-left: 1px;
+  margin-left: 0.05em;
   font-size: 0.62em;
   font-weight: 700;
   line-height: 1;
@@ -1272,9 +1288,28 @@ a:focus-visible {
     SFMono-Regular,
     Menlo,
     monospace;
-  /* A touch smaller on buttons narrower than a 1024px window gives them, to stay clear of the key. */
+  /* A touch smaller on buttons narrower than a 1024px window gives them. */
   font-size: clamp(0.6rem, 42cqi, 0.72rem);
   white-space: nowrap;
+}
+
+/* On a button too small for them, the function letters give way (the colour still tells the role). */
+.chord-button-face[data-letters='hidden'] .chord-button-mark sup {
+  display: none;
+}
+
+/* Beside the numerals on a short wide button, the steps keep to one line. */
+.chord-button-face[data-steps='beside'] {
+  flex-direction: row;
+}
+
+.chord-button-face[data-steps='beside'] .chord-button-steps {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.chord-button-face[data-steps='hidden'] .chord-button-steps {
+  display: none;
 }
 
 /* The step to play next: a filled green chip, not only a colour. */
@@ -1965,6 +2000,10 @@ a:focus-visible {
     display: none;
   }
 
+  .chord-button-face {
+    inset: 4px 3px 4px 5px;
+  }
+
   .page[data-practice] .instrument {
     height: auto;
   }
@@ -2009,37 +2048,10 @@ a:focus-visible {
     letter-spacing: -0.03em;
   }
 
-  /* Chord buttons: tighter labels, the function letter in the corner and the steps at the bottom. */
+  /* Chord buttons: a tighter box for the labels, and the steps at the bottom. */
   .chord-button-face {
     inset: 4px 1px 3px 2px;
     gap: 2px;
-  }
-
-  .chord-button-mark,
-  .chord-button-mark[data-letters] {
-    font-size: min(0.72rem, 42cqi);
-  }
-
-  .chord-button-mark > [data-role] + [data-role] {
-    margin-top: 2px;
-  }
-
-  .chord-button-mark-type {
-    margin-top: 0;
-    font-size: 0.7em;
-    letter-spacing: -0.04em;
-  }
-
-  .chord-button-mark sup {
-    position: absolute;
-    top: 0;
-    right: 0;
-    margin: 0;
-    font-size: 0.5rem;
-  }
-
-  .chord-button-mark > [data-role] + [data-role] sup {
-    display: none;
   }
 
   .chord-button-steps {

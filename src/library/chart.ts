@@ -8,7 +8,8 @@
 //   - Song charts use chord symbols: a root (A-G, with # / b / ♯ / ♭) and an omnichord quality
 //     suffix: none (major), `m`, `7`, `maj7`, `m7`, `aug`.
 //   - Progression charts use Roman numerals relative to the key's tonic: upper case is major
-//     (`V`, `V7`, `Imaj7`, `III+`), lower case is minor (`vi`, `ii7` for a minor 7th). A leading `b` / `#` lowers or raises the degree (`bVII`).
+//     (`V`, `V7`, `Imaj7`, `III+`), lower case is minor (`vi`, `ii7` for a minor 7th). A leading `b` lowers
+//     the degree (`bVII`) and `#` raises it.
 
 import { TRANSPOSE_RANGE } from '../instrument/Instrument';
 import {

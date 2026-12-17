@@ -202,8 +202,8 @@ const QUALITY_CODE: Readonly<Record<Quality, string>> = {
 };
 
 /**
- * Codes that takes saved by earlier versions may hold. The instrument no longer has a diminished
- * chord; such a take plays the minor chord, which keeps its root and third.
+ * Older takes can contain diminished chords. Play them as minor chords to keep
+ * the original root and third.
  */
 const LEGACY_QUALITY: Readonly<Record<string, Quality>> = { dim: 'minor' };
 
@@ -218,7 +218,7 @@ export function parseChordCode(code: string): Chord | null {
   const rest = code.slice(root.length);
   const quality =
     (Object.keys(QUALITY_CODE) as Quality[]).find((q) => QUALITY_CODE[q] === rest) ??
-    // Own keys only: "toString" or "__proto__" from a damaged file must not read as a chord.
+    // Reject inherited names such as "toString" and "__proto__".
     (Object.hasOwn(LEGACY_QUALITY, rest) ? LEGACY_QUALITY[rest] : undefined);
   return quality ? { root, quality } : null;
 }

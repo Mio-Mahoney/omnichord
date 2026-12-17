@@ -1,6 +1,6 @@
-// Songs to cover on the omnichord. Each chart uses chord symbols in the song's usual key (syntax in
-// chart.ts); the app moves it onto the buttons with transpose. Charts are simplified to the chords the
-// omnichord has (sus, add9 and slash chords become plain chords, m7b5 becomes the minor chord a third above it).
+// Charts use chord symbols in the song's usual key (see chart.ts). The app transposes them
+// to fit the buttons. We simplify sus, add9 and slash chords to plain chords and play m7b5
+// as the minor chord a third above the root.
 //
 // Rights: only songs in the public domain carry lyrics. For every other song keep to the facts
 // (title, artist, year, key) and the chord chart: never add lyrics or a transcribed melody.

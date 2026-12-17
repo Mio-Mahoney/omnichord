@@ -23,7 +23,7 @@ describe('qualityForRows (button combinations, in press order)', () => {
     [['seventh'], 'seventh'],
     [['major', 'seventh'], 'major7'],
     [['minor', 'seventh'], 'minor7'],
-    // Major + minor is no chord of its own: the row pressed last plays.
+    // The last press decides between major and minor.
     [['major', 'minor'], 'minor'],
     [['minor', 'major'], 'major'],
     [['minor', 'seventh', 'major'], 'augmented'],

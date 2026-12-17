@@ -7,10 +7,7 @@ import { useInstrumentState, useLooperState, useServices } from './context';
 
 const CLEAR_CONFIRM_MS = 3000;
 
-/**
- * The looper strip under the chord buttons: Rec/Dub, Play/Stop, Undo, Clear, progress and takes. It sits
- * in the chord panel, where it is always in view, rather than at the foot of the controls panel.
- */
+/** Keep the looper under the chord buttons so it stays visible when the controls scroll. */
 export function LoopControls() {
   const { looper } = useServices();
   const state = useLooperState();

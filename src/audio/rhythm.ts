@@ -137,15 +137,15 @@ export function recordedBpm(rhythm: RhythmInfo, sampleRate: number): number {
   return (rhythm.quarters * 60 * sampleRate) / rhythm.frames;
 }
 
-/** Semitones from a chord's root to its fifth: an augmented chord has its own. */
+/** Distance from the root to the fifth in semitones. */
 function fifthOf(quality: Quality): number {
   if (quality === 'augmented') return 8;
   return 7;
 }
 
 /**
- * MIDI note for a bass degree of a chord, kept in the bass register (G#1..G2). The fifth is the
- * chord's own, so C augmented alternates C with G♯, not with a G that the chord does not contain.
+ * Wrap the root or fifth into the bass register (G♯1 to G2) and return its MIDI note.
+ * For C augmented, the bass alternates between C2 and G♯1 because G♯2 is too high.
  */
 export function bassNote(rootPitchClass: number, degree: Degree, quality: Quality = 'major'): number {
   const pc = (rootPitchClass + (degree === 'fifth' ? fifthOf(quality) : 0)) % 12;

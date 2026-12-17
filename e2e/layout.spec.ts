@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { openInstrument } from './helpers';
+import { bypassSmallScreenNotice, openInstrument } from './helpers';
 
 /** Desktop windows, from a big monitor down to a short laptop browser window. */
 const WINDOWS = [
@@ -10,7 +10,7 @@ const WINDOWS = [
   { width: 1024, height: 768 },
 ];
 
-/** Whether the element is drawn whole: inside the window and not cut by a scrolling panel. */
+/** Check the viewport and any parent panels that could clip the element vertically. */
 async function fullyShown(target: Locator): Promise<boolean> {
   return target.evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -78,7 +78,7 @@ test('the display keeps one size whatever it shows', async ({ page }) => {
   await expect(page.locator('.display-chord')).toHaveText('C');
   expect(await size()).toEqual(first);
 
-  // The longest names: F♯maj7 (C + C7 moved up 6) with the transpose marker lit.
+  // Transpose C + C7 up six semitones to show F♯maj7 alongside the transpose marker.
   await page.getByLabel('Transpose').fill('6');
   await page.keyboard.down('KeyR');
   await page.keyboard.down('KeyV');
@@ -88,13 +88,13 @@ test('the display keeps one size whatever it shows', async ({ page }) => {
   await page.keyboard.up('KeyV');
   await page.keyboard.up('KeyR');
 
-  // The longest rhythm name at the top tempo, playing.
+  // Fill the second line with the longest rhythm name, maximum tempo and play indicator.
   await page.getByRole('radio', { name: 'Slow Rock' }).click();
   await page.getByLabel('Tempo').fill('200');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('.display-info')).toContainText('Slow Rock 200');
   expect(await size()).toEqual(first);
-  // Nothing in the screen is cut off.
+  // A fixed display can still clip the text inside it.
   expect(
     await page
       .locator('.display-chord, .display-line')
@@ -129,44 +129,81 @@ function spilledLabels(): string[] {
   return spilled;
 }
 
-for (const size of [WINDOWS[0], WINDOWS[2], WINDOWS[4]]) {
+/** Desktops, tablets (the panels stack below 961px and the buttons turn short) and phones. */
+const LABEL_WINDOWS = [
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 768 },
+  { width: 1024, height: 768 },
+  { width: 960, height: 700 },
+  { width: 768, height: 1024 },
+  { width: 620, height: 900 },
+  { width: 430, height: 932 },
+  { width: 390, height: 844 },
+];
+
+/**
+ * Extras shown on some of the marked buttons but not all: steps or function letters drop on every
+ * button together, so that no button looks to be missing its own.
+ */
+function partlyShownExtras(): string[] {
+  const partly: string[] = [];
+  for (const [name, selector] of [
+    ['steps', '.chord-button-steps'],
+    ['function letters', '.chord-button-mark sup'],
+  ] as const) {
+    const all = [...document.querySelectorAll(selector)];
+    const shown = all.filter((el) => el.getClientRects().length > 0).length;
+    if (shown > 0 && shown < all.length) partly.push(`${name} on ${shown} of ${all.length} buttons`);
+  }
+  return partly;
+}
+
+for (const size of LABEL_WINDOWS) {
   test(`every library piece's labels fit inside their chord buttons at ${size.width}×${size.height}`, async ({
     page,
   }) => {
     test.slow();
     await page.setViewportSize(size);
+    if (size.width <= 600) await bypassSmallScreenNotice(page);
     await openInstrument(page);
-    const spilled: string[] = [];
-    let labelled = 0;
+    const pieces: { href: string; title: string }[] = [];
     for (const tab of ['songs', 'progressions']) {
       await page.evaluate((h) => {
         window.location.hash = h;
       }, `#/learn/${tab}`);
       const links = page.locator('.library-list a');
       await expect(links.first()).toBeVisible();
-      const pieces = await links.evaluateAll((as) =>
-        as.map((a) => ({
-          href: a.getAttribute('href') ?? '',
-          title: a.querySelector('b')?.textContent ?? '',
-        })),
+      pieces.push(
+        ...(await links.evaluateAll((as) =>
+          as.map((a) => ({
+            href: a.getAttribute('href') ?? '',
+            title: a.querySelector('b')?.textContent ?? '',
+          })),
+        )),
       );
-      expect(pieces.length).toBeGreaterThan(10);
-      for (const piece of pieces) {
+    }
+    expect(pieces.length).toBeGreaterThan(20);
+    const spilled: string[] = [];
+    let labelled = 0;
+    for (const mode of ['Plain words', 'Music theory']) {
+      for (const [i, piece] of pieces.entries()) {
         await page.evaluate((h) => {
           window.location.hash = h;
         }, piece.href);
         await expect(page.locator('.practice-title b')).toHaveText(piece.title);
-        for (const mode of ['Plain words', 'Music theory']) {
+        if (i === 0) {
           const toggle = page.locator('.explain-switch button', { hasText: mode });
           await toggle.click();
           await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-          labelled += await page.locator('.chord-button[data-marked]').count();
-          for (const label of await page.evaluate(spilledLabels))
-            spilled.push(`${piece.title}, ${mode}: ${label}`);
         }
+        labelled += await page.locator('.chord-button[data-marked]').count();
+        for (const label of await page.evaluate(spilledLabels))
+          spilled.push(`${piece.title}, ${mode}: ${label}`);
+        for (const extra of await page.evaluate(partlyShownExtras))
+          spilled.push(`${piece.title}, ${mode}: ${extra}`);
       }
     }
-    expect(labelled).toBeGreaterThan(200); // every piece was opened and drawn
+    expect(labelled).toBeGreaterThan(300); // every piece was opened and drawn, in both modes
     expect(spilled).toEqual([]);
   });
 }

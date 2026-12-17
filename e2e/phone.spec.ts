@@ -168,7 +168,10 @@ for (const mode of MODES) {
     const marks = await page.evaluate(() =>
       [...document.querySelectorAll('.chord-button[data-marked]')].map((button) => {
         const b = button.getBoundingClientRect();
-        const labels = [...button.querySelectorAll('.chord-button-mark > [data-role], .chord-button-steps')];
+        // Steps a button has no room for are not drawn at all.
+        const labels = [
+          ...button.querySelectorAll('.chord-button-mark > [data-role], .chord-button-steps'),
+        ].filter((label) => label.getClientRects().length > 0);
         const spill = Math.max(
           ...labels.map((label) => {
             const l = label.getBoundingClientRect();

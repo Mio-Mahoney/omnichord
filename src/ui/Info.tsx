@@ -6,7 +6,7 @@ export function Info() {
     <main className="info">
       <header>
         <h1 tabIndex={-1}>How to play</h1>
-        <p>Every control, with the keys, mouse and touch gestures that play it.</p>
+        <p>Play with your keyboard, mouse or touch screen.</p>
         <a className="info-back" href="#/">
           ← Back to the instrument
         </a>
@@ -40,10 +40,13 @@ export function Info() {
           </tbody>
         </table>
         <p>
-          With buttons of different columns held, the one pressed last wins; let go of it and the chord goes
-          back to the one still held. Major and minor of one column held together play the one pressed last.
-          Major 7th and minor 7th are layered from two recorded chords; augmented uses the recorded bass with
-          a synthesized upper part, since no recording of it exists.
+          If you hold buttons in different columns, the last button you press selects the column. Release it
+          to hear the chord you're still holding. The same rule applies when you hold just major and minor in
+          one column.
+        </p>
+        <p>
+          For major 7th and minor 7th chords, the app layers two recordings. There are no recordings of
+          augmented chords, so the app uses the recorded bass and synthesizes the higher notes.
         </p>
       </section>
 

@@ -60,7 +60,7 @@ describe('rhythm patterns', () => {
 
 describe('bassNote', () => {
   it("plays the chord's own fifth", () => {
-    // C2 alternates with G2, except under the one chord whose fifth is not perfect.
+    // Only C augmented raises the fifth to G♯.
     expect(bassNote(0, 'fifth', 'major')).toBe(43); // G2
     expect(bassNote(0, 'fifth', 'minor')).toBe(43);
     expect(bassNote(0, 'fifth', 'seventh')).toBe(43);
