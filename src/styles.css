@@ -266,6 +266,9 @@ a:focus-visible {
 
 .slider input[type='range'] {
   width: 100%;
+  /* Firefox draws a range input 20px tall where Chromium and Safari use 16px: nine sliders made
+     the controls panel 36px taller there and pushed Trackpad under the fade at 1920x1080. */
+  height: 16px;
   margin: 0;
   accent-color: var(--accent-strong);
   cursor: pointer;
