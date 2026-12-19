@@ -954,6 +954,23 @@ a:focus-visible {
   background: var(--panel-inset);
 }
 
+/* Each row on its own grid line, so the arrow between the major and minor rows has one to itself. */
+.neighbours-map [data-map-row='names'] {
+  grid-row: 1;
+}
+
+.neighbours-map [data-map-row='major'] {
+  grid-row: 2;
+}
+
+.neighbours-offset {
+  grid-row: 3;
+}
+
+.neighbours-map [data-map-row='minor'] {
+  grid-row: 4;
+}
+
 .neighbours-column {
   text-align: center;
   font-size: 0.8rem;

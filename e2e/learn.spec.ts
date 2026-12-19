@@ -225,3 +225,92 @@ test('a song marks its chords on the buttons without step numbers', async ({ pag
   await page.keyboard.press('KeyJ');
   await expect(page.locator('.strumplate')).not.toHaveAttribute('data-preview');
 });
+
+test('"Know the neighbours" draws the six chords of the key on the buttons', async ({ page }) => {
+  await openLibrary(page, '#/learn/basics');
+  const opener = page.getByRole('button', { name: 'Show me on the buttons' });
+  const dialog = page.getByRole('dialog', { name: 'Know the neighbours' });
+  const lit = dialog.locator('.neighbours-button[data-group]');
+  const labels = () =>
+    lit.evaluateAll((els) =>
+      els.map((el) => ({
+        group: (el as HTMLElement).dataset.group,
+        numeral: el.querySelector('.neighbours-numeral')?.textContent,
+        name: el.querySelector('.neighbours-name')?.textContent,
+      })),
+    );
+  // Which of the nine columns (0 = E♭) hold the lit buttons of a row.
+  const litColumns = (row: string) =>
+    dialog
+      .locator(`.neighbours-button[data-map-row="${row}"]`)
+      .evaluateAll((els) => els.flatMap((el, col) => (el.hasAttribute('data-group') ? [col] : [])));
+
+  await opener.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('In C major');
+  expect(await labels()).toEqual([
+    { group: 'primary', numeral: 'IV', name: 'F' },
+    { group: 'primary', numeral: 'I', name: 'C' },
+    { group: 'primary', numeral: 'V', name: 'G' },
+    { group: 'relative', numeral: 'ii', name: 'Dm' },
+    { group: 'relative', numeral: 'vi', name: 'Am' },
+    { group: 'relative', numeral: 'iii', name: 'Em' },
+  ]);
+  // F C G are the 3rd to 5th columns; Dm Am Em start three columns right of F.
+  expect(await litColumns('major')).toEqual([2, 3, 4]);
+  expect(await litColumns('minor')).toEqual([5, 6, 7]);
+
+  // Escape closes it and gives focus back to the button that opened it.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // So does a click on the backdrop, outside the box.
+  await opener.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // And the close button.
+  await opener.click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // The keys play the instrument again.
+  await page.keyboard.press('KeyR');
+  expect(await sounding(page)).toEqual({ root: 'C', quality: 'major' });
+});
+
+test('"Know the neighbours" names the chords in the key the instrument is transposed to', async ({
+  page,
+}) => {
+  await openInstrument(page);
+  await page.getByLabel('Transpose').fill('2');
+  await page.evaluate(() => {
+    window.location.hash = '#/learn/basics';
+  });
+  await page.getByRole('button', { name: 'Show me on the buttons' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Know the neighbours' });
+  await expect(dialog).toContainText('In D major');
+  await expect(dialog.locator('.neighbours-button[data-group] .neighbours-name')).toHaveText([
+    'G',
+    'D',
+    'A',
+    'Em',
+    'Bm',
+    'F♯m',
+  ]);
+  await expect(dialog.locator('.neighbours-column')).toHaveText([
+    'F',
+    'C',
+    'G',
+    'D',
+    'A',
+    'E',
+    'B',
+    'F♯',
+    'C♯',
+  ]);
+});

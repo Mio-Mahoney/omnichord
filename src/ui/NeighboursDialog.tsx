@@ -103,10 +103,11 @@ function NeighboursDialog({
         </p>
 
         <div className="neighbours-map" aria-hidden="true">
-          <span />
+          <span data-map-row="names" />
           {ROOTS.map((root, col) => (
             <span
               key={root}
+              data-map-row="names"
               className="neighbours-column"
               data-on={key.chords.some((c) => c.col === col) || undefined}
             >
@@ -124,7 +125,9 @@ function NeighboursDialog({
                   3 columns right of IV
                 </span>
               )}
-              <span className="neighbours-row-label">{ROW_LABEL[row]}</span>
+              <span className="neighbours-row-label" data-map-row={row}>
+                {ROW_LABEL[row]}
+              </span>
               {ROOTS.map((root, col) => {
                 const chord = at.get(`${row}:${col}`);
                 const name = soundingName(
@@ -135,6 +138,7 @@ function NeighboursDialog({
                   <span
                     key={root}
                     className="neighbours-button"
+                    data-map-row={row}
                     data-group={chord.group}
                     data-home={chord.numeral === 'I' || undefined}
                   >
@@ -142,7 +146,7 @@ function NeighboursDialog({
                     <span className="neighbours-name">{chord.name}</span>
                   </span>
                 ) : (
-                  <span key={root} className="neighbours-button">
+                  <span key={root} className="neighbours-button" data-map-row={row}>
                     <span className="neighbours-name">{name}</span>
                   </span>
                 );
@@ -153,10 +157,14 @@ function NeighboursDialog({
 
         <ul className="neighbours-legend">
           <li data-group="primary">
-            <b>{list(primary)}</b>: three major neighbours, with I in the middle.
+            <span>
+              <b>{list(primary)}</b>: three major neighbours, with I in the middle.
+            </span>
           </li>
           <li data-group="relative">
-            <b>{list(relative)}</b>: the minor buttons that start three columns right of IV.
+            <span>
+              <b>{list(relative)}</b>: the minor buttons that start three columns right of IV.
+            </span>
           </li>
         </ul>
         <p className="neighbours-note">Those six chords cover most songs in the key.</p>
