@@ -7,8 +7,8 @@ backend, and after the first visit it works fully offline (installable as an app
 
 ![The instrument with a C major 7th held and three strumplate zones playing](docs/screenshot.png)
 
-This is a personal, modified copy of [arcticmatt/online-omnichord](https://github.com/arcticmatt/online-omnichord)
-(the source of onlineomnichord.com). The original author recorded the sound samples on an OM-27.
+Based on [online-omnichord](https://github.com/arcticmatt/online-omnichord) by arcticmatt, the
+project behind onlineomnichord.com. Its code and OM-27 recordings were the starting point for this app.
 The web version is published at https://omnichord.miio.dev. See Credits in the app's info page.
 [Omnichord.gif](Omnichord.gif) shows the original version.
 

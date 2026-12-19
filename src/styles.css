@@ -914,6 +914,11 @@ a:focus-visible {
   color: #b3261e;
 }
 
+/* Keeps a name such as "OM-27" from breaking at its hyphen, while it stays plain text for find and copy. */
+.nowrap {
+  white-space: nowrap;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

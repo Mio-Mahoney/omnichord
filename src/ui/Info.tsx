@@ -173,8 +173,8 @@ export function Info() {
       <section>
         <h2>Sounds</h2>
         <p>
-          All sounds were sampled from an OM-27 by the original author of the online omnichord. The chords
-          have some high frequencies filtered out to cut down on the buzzing. The original sample pack can be{' '}
+          The Omnichord sounds were sampled from an <span className="nowrap">OM-27</span>. The chords have
+          some high frequencies filtered out to cut down on the buzzing. The original sample pack can be{' '}
           <a href="https://drive.google.com/open?id=0B1msnJF9MDkSLXJEcDRjY3lNcTA">downloaded here</a>.
         </p>
       </section>
@@ -203,11 +203,10 @@ export function Info() {
       <section>
         <h2>Credits</h2>
         <p>
-          The online omnichord was created by arcticmatt (
-          <a href="https://twitter.com/pencilflip">@pencilflip</a>), who made the instrument and recorded the
-          sounds: <a href="https://github.com/arcticmatt/online-omnichord">original source</a>. This is a
-          personal, modified copy. Omnichord is a trademark of Suzuki; this project is not affiliated with
-          Suzuki.
+          Based on <a href="https://github.com/arcticmatt/online-omnichord">online-omnichord</a> by arcticmatt
+          (<a href="https://twitter.com/pencilflip">@pencilflip</a>), the project behind onlineomnichord.com.
+          Its code and <span className="nowrap">OM-27</span> recordings were the starting point for this app.
+          Omnichord is a trademark of Suzuki; this project is not affiliated with Suzuki.
         </p>
         <p>
           The real thing is way more fun, so if you enjoy this one, try to get your hands on an omnichord.
