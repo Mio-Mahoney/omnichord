@@ -180,27 +180,6 @@ export function Info() {
       </section>
 
       <section>
-        <h2>Cool links</h2>
-        <ul>
-          <li>
-            <a href="http://www.suzukimusic.co.uk/omnichord/suzuki_omnichord.htm">Omnichord Heaven</a>
-          </li>
-          <li>
-            <a href="https://www.youtube.com/watch?v=w4h6ESL_B0Q">gobbinjr, "Firefly"</a>
-          </li>
-          <li>
-            <a href="https://www.youtube.com/watch?v=6ifyCBx_cRc">Adventure Time cover</a>
-          </li>
-          <li>
-            <a href="https://www.youtube.com/watch?v=O9dkI0mxk3k">Strokes cover</a>
-          </li>
-          <li>
-            <a href="https://www.youtube.com/watch?v=odQu6MSawOo">Guy goes ham on omnichord live</a>
-          </li>
-        </ul>
-      </section>
-
-      <section>
         <h2>Credits</h2>
         <p>
           Based on <a href="https://github.com/arcticmatt/online-omnichord">online-omnichord</a> by arcticmatt

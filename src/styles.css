@@ -914,6 +914,192 @@ a:focus-visible {
   color: #b3261e;
 }
 
+/* ---- Know the neighbours (Learn) -------------------------------------------------------------- */
+
+/* The Takes dialog's box, wider for nine columns of buttons. */
+.neighbours-dialog {
+  --primary: #b86200;
+  --primary-tint: #ffe3b0;
+  --relative: #2d5f94;
+  --relative-tint: #dbe8f6;
+  --map-gap: 6px;
+
+  width: min(720px, calc(100vw - 24px));
+}
+
+.neighbours-open {
+  margin-left: 4px;
+  font-size: 0.85rem;
+}
+
+.neighbours-key,
+.neighbours-note {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.neighbours-note {
+  color: var(--ink-soft);
+}
+
+/* Nine columns in the instrument's order (fifths), after a row label, as on the instrument. */
+.neighbours-map {
+  display: grid;
+  grid-template-columns: 3.4em repeat(9, minmax(0, 1fr));
+  gap: var(--map-gap);
+  align-items: center;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel-inset);
+}
+
+.neighbours-column {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.neighbours-column[data-on] {
+  color: var(--ink);
+}
+
+.neighbours-row-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* A chord button in miniature, drawn like the real ones; the six chords are filled in. */
+.neighbours-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 58px;
+  border: 1px solid var(--key-edge);
+  border-radius: 9px;
+  background: linear-gradient(#fffdf8, var(--key));
+  box-shadow: 0 3px 0 var(--key-edge);
+  opacity: 0.55;
+}
+
+.neighbours-button[data-group] {
+  border-color: var(--group);
+  background: linear-gradient(#fffdf8 20%, var(--group-tint));
+  box-shadow: 0 3px 0 var(--group);
+  opacity: 1;
+}
+
+.neighbours-button[data-home] {
+  outline: 2px solid var(--group);
+  outline-offset: 2px;
+}
+
+.neighbours-numeral {
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--group);
+}
+
+.neighbours-name {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-group='primary'] {
+  --group: var(--primary);
+  --group-tint: var(--primary-tint);
+}
+
+[data-group='relative'] {
+  --group: var(--relative);
+  --group-tint: var(--relative-tint);
+}
+
+/*
+ * From the middle of IV to the middle of ii, four columns along: the margins take off half a column
+ * at each end. A grid item's percentages are of its area, which holds four columns and three gaps.
+ */
+.neighbours-offset {
+  position: relative;
+  grid-column: var(--from) / span 4;
+  margin: 2px calc((100% - 3 * var(--map-gap)) / 8);
+  padding-top: 6px;
+  border-top: 2px dashed var(--relative);
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--relative);
+}
+
+.neighbours-offset::before,
+.neighbours-offset::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 2px;
+  height: 12px;
+  background: var(--relative);
+}
+
+.neighbours-offset::before {
+  left: -2px;
+}
+
+/* An arrow head at ii. */
+.neighbours-offset::after {
+  right: 0;
+  width: 0;
+  height: 0;
+  top: -6px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 8px solid var(--relative);
+  background: none;
+}
+
+.neighbours-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  list-style: none;
+}
+
+.neighbours-legend li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* A swatch in the trio's colour. */
+.neighbours-legend li::before {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--group);
+  border-radius: 3px;
+  background: var(--group-tint);
+  transform: translateY(1px);
+}
+
+.neighbours-legend b {
+  color: var(--group);
+}
+
 /* Keeps a name such as "OM-27" from breaking at its hyphen, while it stays plain text for find and copy. */
 .nowrap {
   white-space: nowrap;

@@ -29,6 +29,7 @@ import { ChordCard, ExplainSwitch, RoleLegend } from './ChordMap';
 import { chordId, type Explain } from './explain';
 import { showInstrument } from './showInstrument';
 import { useInstrumentState, useServices } from './context';
+import { NeighboursButton } from './NeighboursDialog';
 import type { Practice } from './usePractice';
 
 /** "R" for C major, "R+V" for C major 7th: the keys that play a chord's buttons. */
@@ -280,7 +281,7 @@ function Basics() {
           <b>Know the neighbours.</b> The columns are in fifths, so in any major key the I, IV and V chords
           are three neighbouring major buttons with I in the middle, and the key&apos;s ii, vi and iii minor
           chords are the three minor buttons that start three columns right of IV. Those six chords cover most
-          songs in that key.
+          songs in that key. <NeighboursButton />
         </li>
         <li>
           <b>Add colour.</b> Swap a major chord for the 7th button to pull toward the next chord. Hold major +
