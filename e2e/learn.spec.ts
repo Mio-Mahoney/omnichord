@@ -260,6 +260,29 @@ test('"Know the neighbours" draws the six chords of the key on the buttons', asy
   expect(await litColumns('major')).toEqual([2, 3, 4]);
   expect(await litColumns('minor')).toEqual([5, 6, 7]);
 
+  // Drawn as two rows of nine, and the arrow runs from the middle of IV to the middle of ii.
+  const geometry = await dialog.evaluate((el) => {
+    const box = (n: Element | null) => n?.getBoundingClientRect() ?? new DOMRect(NaN, NaN);
+    const tops = (row: string) =>
+      [...el.querySelectorAll(`.neighbours-button[data-map-row="${row}"]`)].map((n) =>
+        Math.round(box(n).top),
+      );
+    const centre = (r: DOMRect) => r.left + r.width / 2;
+    const arrow = box(el.querySelector('.neighbours-offset'));
+    const iv = box(el.querySelector('.neighbours-button[data-map-row="major"][data-group]'));
+    const ii = box(el.querySelector('.neighbours-button[data-map-row="minor"][data-group]'));
+    return {
+      major: new Set(tops('major')).size,
+      minor: new Set(tops('minor')).size,
+      majorAboveArrowAboveMinor: iv.bottom <= arrow.top && arrow.bottom <= ii.top,
+      startOff: Math.abs(arrow.left - centre(iv)),
+      endOff: Math.abs(arrow.right - centre(ii)),
+    };
+  });
+  expect(geometry).toMatchObject({ major: 1, minor: 1, majorAboveArrowAboveMinor: true });
+  expect(geometry.startOff).toBeLessThan(3);
+  expect(geometry.endOff).toBeLessThan(3);
+
   // Escape closes it and gives focus back to the button that opened it.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -287,30 +310,39 @@ test('"Know the neighbours" names the chords in the key the instrument is transp
   page,
 }) => {
   await openInstrument(page);
-  await page.getByLabel('Transpose').fill('2');
+  await page.getByLabel('Transpose').fill('4');
+  const instrumentColumns = await page.locator('.chord-roots span').allTextContents();
   await page.evaluate(() => {
     window.location.hash = '#/learn/basics';
   });
   await page.getByRole('button', { name: 'Show me on the buttons' }).click();
   const dialog = page.getByRole('dialog', { name: 'Know the neighbours' });
-  await expect(dialog).toContainText('In D major');
-  await expect(dialog.locator('.neighbours-button[data-group] .neighbours-name')).toHaveText([
-    'G',
-    'D',
-    'A',
-    'Em',
-    'Bm',
-    'F♯m',
-  ]);
+  await expect(dialog.locator('.neighbours-key')).toContainText('In E major, with I on the E button');
+  // The columns are labelled as on the instrument.
+  await expect(dialog.locator('.neighbours-column')).toHaveText(instrumentColumns);
   await expect(dialog.locator('.neighbours-column')).toHaveText([
-    'F',
-    'C',
     'G',
     'D',
     'A',
     'E',
     'B',
     'F♯',
-    'C♯',
+    'D♭',
+    'A♭',
+    'E♭',
   ]);
+  // The chords are spelled for E major; where a button is labelled otherwise, the label is given.
+  await expect(dialog.locator('.neighbours-button[data-group] .neighbours-name')).toHaveText([
+    'A',
+    'E',
+    'B',
+    'F♯m',
+    'C♯m',
+    'G♯m',
+  ]);
+  await expect(dialog.locator('.neighbours-button[data-group] .neighbours-on')).toHaveText([
+    'D♭ button',
+    'A♭ button',
+  ]);
+  await expect(dialog.locator('.neighbours-legend')).toContainText('vi C♯m (D♭ button), iii G♯m (A♭ button)');
 });

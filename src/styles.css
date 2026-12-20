@@ -924,7 +924,10 @@ a:focus-visible {
   --relative-tint: #dbe8f6;
   --map-gap: 6px;
 
-  width: min(720px, calc(100vw - 24px));
+  /* 8px from the window's edges at most: the browser's own max-width (100% - 2em - 6px) would take
+     22px more from the nine columns. */
+  width: min(720px, calc(100vw - 16px));
+  max-width: none;
 }
 
 .neighbours-open {
@@ -1024,6 +1027,15 @@ a:focus-visible {
   color: var(--group);
 }
 
+/* The instrument's label where the key spells the chord differently, as C♯m on the D♭ button. */
+.neighbours-on {
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
 .neighbours-name {
   overflow: hidden;
   max-width: 100%;
@@ -1115,6 +1127,26 @@ a:focus-visible {
 
 .neighbours-legend b {
   color: var(--group);
+}
+
+/*
+ * Under 680px the buttons would be too narrow for "D♭ button" with space to spare. Each one gets
+ * about 3px more from a tighter map (the row labels need 46px, not 54px), and the note goes to 9px,
+ * the smallest the chord-button labels use.
+ */
+@media (max-width: 679px) {
+  .neighbours-dialog {
+    --map-gap: 4px;
+  }
+
+  .neighbours-map {
+    grid-template-columns: 2.9em repeat(9, minmax(0, 1fr));
+    padding: 8px;
+  }
+
+  .neighbours-on {
+    font-size: 9px;
+  }
 }
 
 /* Keeps a name such as "OM-27" from breaking at its hyphen, while it stays plain text for find and copy. */

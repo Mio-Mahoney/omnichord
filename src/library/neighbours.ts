@@ -4,7 +4,7 @@
 // Used by the "Know the neighbours" step of the Learn guide. Pure and unit tested.
 
 import { ROOTS, soundingPitchClass, type Root } from '../music/theory';
-import { keySpelling, soundingName, type SoundingChord, type Spelling } from './chart';
+import { columnName, keySpelling, pitchName, soundingName, type SoundingChord, type Spelling } from './chart';
 import { analyse } from './harmony';
 
 /** The column I sits on: the C column, so with no Transpose the key is C major. */
@@ -21,8 +21,12 @@ export interface Neighbour {
   readonly group: NeighbourGroup;
   /** The chord's Roman numeral in the key, e.g. "IV" or "vi". */
   readonly numeral: string;
-  /** The chord's name as it sounds at the Transpose, e.g. "Dm". */
+  /** The chord's name as it sounds at the Transpose, spelled for the key, e.g. "C♯m". */
   readonly name: string;
+  /** The label of its column on the instrument, e.g. "D♭": not always spelled like the key. */
+  readonly button: string;
+  /** Whether the chord's root is spelled differently from its button, as C♯m on the D♭ button. */
+  readonly respelled: boolean;
   readonly chord: SoundingChord;
 }
 
@@ -60,6 +64,7 @@ export function neighbours(transpose = 0, home = HOME_COLUMN): NeighbourKey {
     const col = home + offset;
     const root = ROOTS[col] ?? 'C';
     const chord: SoundingChord = { pitchClass: soundingPitchClass(root, transpose), quality: row };
+    const button = columnName(root, transpose);
     return {
       col,
       root,
@@ -67,6 +72,8 @@ export function neighbours(transpose = 0, home = HOME_COLUMN): NeighbourKey {
       group,
       numeral: analyse(chord, tonic, false).numeral,
       name: soundingName(chord, spelling),
+      button,
+      respelled: pitchName(chord.pitchClass, spelling) !== button,
       chord,
     };
   });

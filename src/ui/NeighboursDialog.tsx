@@ -3,9 +3,9 @@
 
 import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { soundingName } from '../library/chart';
+import { columnName } from '../library/chart';
 import { neighbours, type Neighbour } from '../library/neighbours';
-import { ROOTS, ROW_LABEL, formatTranspose, soundingPitchClass } from '../music/theory';
+import { QUALITY_SUFFIX, ROOTS, ROW_LABEL, formatTranspose } from '../music/theory';
 import { useInstrumentState } from './context';
 
 const MAP_ROWS = ['major', 'minor'] as const;
@@ -71,7 +71,8 @@ function NeighboursDialog({
     };
   }, [returnFocus]);
 
-  const list = (chords: readonly Neighbour[]) => chords.map((c) => `${c.numeral} ${c.name}`).join(', ');
+  const list = (chords: readonly Neighbour[]) =>
+    chords.map((c) => `${c.numeral} ${c.name}${c.respelled ? ` (${c.button} button)` : ''}`).join(', ');
 
   return (
     // Escape (the cancel event) closes the dialog through React state.
@@ -97,9 +98,9 @@ function NeighboursDialog({
         </header>
 
         <p className="neighbours-key">
-          In <b>{key.name} major</b>, the key of the C column at the instrument&apos;s Transpose (
-          {formatTranspose(settings.transpose)}). Change Transpose and the names follow: the buttons stay the
-          same.
+          In <b>{key.name} major</b>, with I on the <b>{key.name}</b> button. The key follows the
+          instrument&apos;s Transpose ({formatTranspose(settings.transpose)}): change it and the names change,
+          but the shape stays the same.
         </p>
 
         <div className="neighbours-map" aria-hidden="true">
@@ -111,10 +112,7 @@ function NeighboursDialog({
               className="neighbours-column"
               data-on={key.chords.some((c) => c.col === col) || undefined}
             >
-              {soundingName(
-                { pitchClass: soundingPitchClass(root, settings.transpose), quality: 'major' },
-                key.spelling,
-              )}
+              {columnName(root, settings.transpose)}
             </span>
           ))}
           {MAP_ROWS.map((row) => (
@@ -130,10 +128,8 @@ function NeighboursDialog({
               </span>
               {ROOTS.map((root, col) => {
                 const chord = at.get(`${row}:${col}`);
-                const name = soundingName(
-                  { pitchClass: soundingPitchClass(root, settings.transpose), quality: row },
-                  key.spelling,
-                );
+                // Named as the instrument labels it.
+                const name = columnName(root, settings.transpose) + QUALITY_SUFFIX[row];
                 return chord ? (
                   <span
                     key={root}
@@ -144,6 +140,7 @@ function NeighboursDialog({
                   >
                     <b className="neighbours-numeral">{chord.numeral}</b>
                     <span className="neighbours-name">{chord.name}</span>
+                    {chord.respelled && <small className="neighbours-on">{chord.button} button</small>}
                   </span>
                 ) : (
                   <span key={root} className="neighbours-button" data-map-row={row}>
@@ -163,7 +160,8 @@ function NeighboursDialog({
           </li>
           <li data-group="relative">
             <span>
-              <b>{list(relative)}</b>: the minor buttons that start three columns right of IV.
+              <b>{list(relative)}</b>: the minor buttons that start three columns right{' '}
+              <span className="nowrap">of IV</span>.
             </span>
           </li>
         </ul>

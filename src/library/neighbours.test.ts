@@ -49,6 +49,24 @@ describe('neighbours', () => {
     expect(neighbours(4).chords.map((c) => c.name)).toEqual(['A', 'E', 'B', 'F♯m', 'C♯m', 'G♯m']);
   });
 
+  it('names the button too where the key spells its chord differently', () => {
+    const e = neighbours(4);
+    expect(e.chords.map((c) => [c.name, c.button, c.respelled])).toEqual([
+      ['A', 'A', false],
+      ['E', 'E', false],
+      ['B', 'B', false],
+      ['F♯m', 'F♯', false],
+      ['C♯m', 'D♭', true],
+      ['G♯m', 'A♭', true],
+    ]);
+    expect(neighbours().chords.some((c) => c.respelled)).toBe(false);
+    // The key's own name is always its I button's label.
+    for (let t = -11; t <= 11; t++) {
+      const key = neighbours(t);
+      expect(key.chords[1]?.button).toBe(key.name);
+    }
+  });
+
   it('stays on the nine columns at every Transpose', () => {
     for (let t = -11; t <= 11; t++) {
       for (const c of neighbours(t).chords) expect(ROOTS[c.col]).toBe(c.root);
