@@ -105,7 +105,10 @@ if (!app.requestSingleInstanceLock()) {
 
   app.setAboutPanelOptions({
     applicationName: 'Online Omnichord',
-    credits: 'Original instrument and recordings by arcticmatt: github.com/arcticmatt/online-omnichord',
+    credits:
+      'Based on online-omnichord by arcticmatt, the project behind onlineomnichord.com. ' +
+      'Its code and OM-27 recordings were the starting point for this app.\n\n' +
+      'github.com/arcticmatt/online-omnichord',
   });
 
   app.on('window-all-closed', () => {

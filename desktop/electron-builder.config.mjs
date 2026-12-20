@@ -9,7 +9,7 @@ const web = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 export default {
   appId: 'local.online-omnichord',
   productName: 'Online Omnichord',
-  copyright: 'Original instrument and recordings by arcticmatt',
+  copyright: 'Based on online-omnichord by arcticmatt',
   // One version for the web app and the desktop app: the root package.json.
   extraMetadata: { version: web.version },
   directories: { output: 'release', buildResources: 'build' },

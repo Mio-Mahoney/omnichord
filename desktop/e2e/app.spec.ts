@@ -92,7 +92,7 @@ test('opens links to other sites in the default browser, not in the app', async 
   });
   await page.getByRole('link', { name: 'Instructions & info' }).click();
   // A plain link (the app cancels the navigation, so click it from the page rather than wait for one).
-  await page.getByRole('link', { name: 'original source' }).evaluate((a: HTMLAnchorElement) => {
+  await page.getByRole('link', { name: 'online-omnichord', exact: true }).evaluate((a: HTMLAnchorElement) => {
     a.click();
   });
   // A new window.
