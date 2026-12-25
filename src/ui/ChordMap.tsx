@@ -3,6 +3,7 @@
 // the real instrument (see ChordButtons and Strumplate).
 
 import type { ReactNode } from 'react';
+import { useLanguage } from './language';
 import { chordKeyLabel } from '../input/keymap';
 import { columnName, soundingName, toButtonChord, type SoundingChord, type Spelling } from '../library/chart';
 import { analyse, chordTones, type Role } from '../library/harmony';
@@ -10,13 +11,14 @@ import { ROOTS, ROWS, ROW_LABEL, rowsForQuality } from '../music/theory';
 import { roleLabel, type Explain } from './explain';
 
 export function ExplainSwitch({ mode, onChange }: { mode: Explain; onChange: (mode: Explain) => void }) {
+  const { t } = useLanguage();
   const options: readonly { value: Explain; label: string }[] = [
     { value: 'plain', label: 'Plain words' },
     { value: 'theory', label: 'Music theory' },
   ];
   return (
-    <div className="explain-switch" role="group" aria-label="Explain in">
-      <span className="explain-switch-label">Explain in</span>
+    <div className="explain-switch" role="group" aria-label={t('Explain in')}>
+      <span className="explain-switch-label">{t('Explain in')}</span>
       {options.map((o) => (
         <button
           key={o.value}
@@ -28,7 +30,7 @@ export function ExplainSwitch({ mode, onChange }: { mode: Explain; onChange: (mo
             e.currentTarget.blur();
           }}
         >
-          {o.label}
+          {t(o.label)}
         </button>
       ))}
     </div>
@@ -72,12 +74,13 @@ const ROLE_MEANING: Readonly<Record<Explain, { major: Meanings; minor: Meanings 
 };
 
 export function RoleLegend({ mode, minor }: { mode: Explain; minor: boolean }) {
+  const { t } = useLanguage();
   return (
     <dl className="role-legend">
       {ROLE_ORDER.map((role) => (
         <div key={role} data-role={role}>
-          <dt>{roleLabel(role, mode)}</dt>
-          <dd>{ROLE_MEANING[mode][minor ? 'minor' : 'major'][role]}</dd>
+          <dt>{t(roleLabel(role, mode))}</dt>
+          <dd>{t(ROLE_MEANING[mode][minor ? 'minor' : 'major'][role])}</dd>
         </div>
       ))}
     </dl>
@@ -149,6 +152,7 @@ export interface ChordCardProps {
 /** One chord: its numeral and role, the buttons and keys that play it, and its notes. */
 export function ChordCard(props: ChordCardProps): ReactNode {
   const { chord, tonic, minor, spelling, transpose, mode, blues, current, onSelect, onFocusChange } = props;
+  const { t } = useLanguage();
   const a = analyse(chord, tonic, minor, blues);
   const buttons = toButtonChord(chord, transpose);
   const rows = rowsForQuality(chord.quality);
@@ -165,7 +169,7 @@ export function ChordCard(props: ChordCardProps): ReactNode {
       data-role={a.role}
       data-current={current || undefined}
       aria-current={current ? 'step' : undefined}
-      aria-label={`${a.numeral}, ${name}: ${roleLabel(a.role, mode)}. Press ${keys.join(' and ')}. Notes ${tones.map((t) => t.name).join(' ')}.`}
+      aria-label={`${a.numeral}, ${name}: ${t(roleLabel(a.role, mode))}. ${t('Press')} ${keys.join(t(' and '))}. ${t('Notes')} ${tones.map((tone) => tone.name).join(' ')}.`}
       onClick={(e) => {
         onSelect();
         e.currentTarget.blur();
@@ -186,15 +190,15 @@ export function ChordCard(props: ChordCardProps): ReactNode {
       <span className="chord-card-head">
         <span className="chord-card-numeral">{a.numeral}</span>
         <span className="chord-card-name">{name}</span>
-        <span className="chord-card-role">{roleLabel(a.role, mode)}</span>
+        <span className="chord-card-role">{t(roleLabel(a.role, mode))}</span>
       </span>
       <span className="chord-card-go" aria-hidden="true">
-        {current ? 'Next on the instrument' : 'Play next ↑'}
+        {t(current ? 'Next on the instrument' : 'Play next ↑')}
       </span>
-      {mode === 'theory' && <span className="chord-card-degree">{a.degree}</span>}
+      {mode === 'theory' && <span className="chord-card-degree">{t(a.degree)}</span>}
       <MiniButtons pressed={pressed} transpose={transpose} spelling={spelling} />
       <span className="chord-card-press">
-        {keys.length > 1 ? 'Hold' : 'Press'}{' '}
+        {t(keys.length > 1 ? 'Hold' : 'Press')}{' '}
         {keys.map((k, i) => (
           <span key={k}>
             {i > 0 && ' + '}
@@ -202,14 +206,14 @@ export function ChordCard(props: ChordCardProps): ReactNode {
           </span>
         ))}
         {buttons && keys.length > 1 && (
-          <span className="chord-card-rows"> ({rows.map((r) => ROW_LABEL[r]).join(' + ')})</span>
+          <span className="chord-card-rows"> ({rows.map((r) => t(ROW_LABEL[r])).join(' + ')})</span>
         )}
       </span>
       <span className="chord-card-notes">
-        {tones.map((t) => (
-          <span key={t.interval} className="chord-tone">
-            <b>{t.name}</b>
-            <small>{mode === 'plain' ? t.plain : t.interval}</small>
+        {tones.map((tone) => (
+          <span key={tone.interval} className="chord-tone">
+            <b>{tone.name}</b>
+            <small>{t(mode === 'plain' ? tone.plain : tone.interval)}</small>
           </span>
         ))}
       </span>

@@ -254,6 +254,20 @@ a:focus-visible {
   font-size: 0.8rem;
 }
 
+/* Keep Iniciar and Sincronizar side by side even in the narrowest controls panel. */
+html:lang(pt) .rhythm-transport button {
+  gap: 4px;
+  padding-inline: 4px;
+}
+
+html:lang(pt) .loop-buttons button {
+  gap: 4px;
+}
+
+html:lang(pt) .slider {
+  grid-template-columns: 6em 1fr 2.4em;
+}
+
 .slider output {
   font:
     600 0.8rem ui-monospace,
@@ -1165,14 +1179,51 @@ a:focus-visible {
 
 /* ---- Footer ------------------------------------------------------------------------------------ */
 
-.footer {
+.footer,
+.footer-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px 22px;
+}
+
+.footer {
   font-size: 0.85rem;
   color: #3f3a33;
+}
+
+.language-settings {
+  display: flex;
+  justify-content: center;
+}
+
+.language-settings .select {
+  position: relative;
+  display: flex;
+  color: #514c44;
+}
+
+.language-settings svg {
+  position: absolute;
+  left: 5px;
+  width: 14px;
+  pointer-events: none;
+}
+
+.language-settings select {
+  field-sizing: content;
+  padding: 6px 22px 6px 24px;
+  border: 0;
+  background-color: transparent;
+  background-position: right 6px center;
+  box-shadow: none;
+  font-weight: 400;
+  color: inherit;
+}
+
+.language-settings select:hover {
+  background-color: rgb(255 255 255 / 35%);
 }
 
 .footer a {

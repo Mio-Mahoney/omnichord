@@ -108,11 +108,11 @@ export class TakeStorage {
   }
 
   /** The next free default name: "Take 1", "Take 2" ... */
-  nextName(): string {
+  nextName(prefix = 'Take'): string {
     const used = new Set(this.list().map((t) => t.name));
     let n = 1;
-    while (used.has(`Take ${n}`)) n++;
-    return `Take ${n}`;
+    while (used.has(`${prefix} ${n}`)) n++;
+    return `${prefix} ${n}`;
   }
 
   /**

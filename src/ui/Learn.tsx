@@ -2,6 +2,8 @@
 // and the practice bar above it that shows which chord to play next.
 
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLanguage, type Translate } from './language';
+import { progressionCopy } from './progressions.pt-BR';
 import { RHYTHMS } from '../audio/rhythm';
 import { chordKeyLabel } from '../input/keymap';
 import {
@@ -40,19 +42,27 @@ function chordKeys(chord: Chord): string {
 }
 
 /** "C column: Major + 7th", for screen readers and tooltips. */
-function buttonsLabel(chord: Chord, transpose: number, spelling: Spelling): string {
-  const rows = rowsForQuality(chord.quality).map((row) => ROW_LABEL[row]);
+function buttonsLabel(
+  chord: Chord,
+  transpose: number,
+  spelling: Spelling,
+  t: Translate,
+  pt: boolean,
+): string {
+  const rows = rowsForQuality(chord.quality).map((row) => t(ROW_LABEL[row]));
+  if (pt)
+    return `Coluna ${columnName(chord.root, transpose, spelling)}, ${rows.join(' + ')} (teclas ${chordKeys(chord)})`;
   return `${columnName(chord.root, transpose, spelling)} column, ${rows.join(' + ')} (keys ${chordKeys(chord)})`;
 }
 
-function keyLabel(tonic: number, minor: boolean): string {
+function keyLabel(tonic: number, minor: boolean, t: Translate): string {
   const name = soundingName({ pitchClass: tonic, quality: 'major' }, keySpelling(tonic, minor));
-  return `${name}${minor ? ' minor' : ' major'}`;
+  return `${name}${t(minor ? ' minor' : ' major')}`;
 }
 
-function feelLabel(feel: Feel): string {
+function feelLabel(feel: Feel, t: Translate): string {
   const rhythm = RHYTHMS.find((r) => r.id === feel.rhythm);
-  return `${rhythm?.name ?? feel.rhythm}, ${feel.tempo} bpm`;
+  return `${t(rhythm?.name ?? feel.rhythm)}, ${feel.tempo} bpm`;
 }
 
 // ---- Practice bar ---------------------------------------------------------------------------------
@@ -69,6 +79,7 @@ export function PracticeBar({
   onPreview: (chord: SoundingChord | null) => void;
 }) {
   const { settings } = useInstrumentState();
+  const { pt, t } = useLanguage();
   const { piece, steps, index } = practice;
   const next = steps[index];
   const after = steps[(index + 1) % steps.length];
@@ -80,42 +91,46 @@ export function PracticeBar({
   const strip = piece.kind === 'progression' && practice.inTune && steps.length <= 12;
 
   return (
-    <section className="practice-bar" aria-label="Practice" tabIndex={-1}>
+    <section className="practice-bar" aria-label={t('Practice')} tabIndex={-1}>
       <div className="practice-title">
-        <b>{piece.title}</b>
-        <span>{keyLabel(piece.tonic, piece.minor)}</span>
+        <b>{t(piece.title)}</b>
+        <span>{keyLabel(piece.tonic, piece.minor, t)}</span>
       </div>
       {practice.inTune ? (
         <div className="practice-next" aria-live="polite">
-          <span className="practice-label">Play</span>
+          <span className="practice-label">{pt ? 'Toque' : 'Play'}</span>
           <span className="practice-chord" data-testid="practice-next">
             {next ? soundingName(next.chord, piece.spelling) : ''}
           </span>
           {nextButtons && (
             <span
               className="practice-keys"
-              title={buttonsLabel(nextButtons, settings.transpose, piece.spelling)}
+              title={buttonsLabel(nextButtons, settings.transpose, piece.spelling, t, pt)}
             >
               <kbd>{chordKeys(nextButtons)}</kbd>
             </span>
           )}
           {steps.length > 1 && after && (
             <span className="practice-after">
-              then {soundingName(after.chord, piece.spelling)}
+              {t('then')} {soundingName(after.chord, piece.spelling)}
               {afterButtons && <kbd>{chordKeys(afterButtons)}</kbd>}
             </span>
           )}
         </div>
       ) : (
         <div className="practice-next">
-          <span>This key needs transpose {formatTranspose(practice.fit ?? 0)} to sit on the buttons.</span>
+          <span>
+            {pt
+              ? `Para tocar neste tom, ajuste a transposição para ${formatTranspose(practice.fit ?? 0)}.`
+              : `This key needs transpose ${formatTranspose(practice.fit ?? 0)} to sit on the buttons.`}
+          </span>
           <button type="button" className="practice-button" onClick={practice.tune}>
-            Set transpose {formatTranspose(practice.fit ?? 0)}
+            {t('Set transpose')} {formatTranspose(practice.fit ?? 0)}
           </button>
         </div>
       )}
       {strip && (
-        <ol className="practice-steps" aria-label="Steps">
+        <ol className="practice-steps" aria-label={t('Steps')}>
           {chords.map((chord, i) => {
             const { numeral, role } = analyse(chord, piece.tonic, piece.minor, blues);
             return (
@@ -125,7 +140,7 @@ export function PracticeBar({
                   data-role={role}
                   data-current={i === index || undefined}
                   aria-current={i === index ? 'step' : undefined}
-                  aria-label={`Step ${i + 1}: ${numeral}, ${soundingName(chord, piece.spelling)}`}
+                  aria-label={`${t('Step')} ${i + 1}: ${numeral}, ${soundingName(chord, piece.spelling)}`}
                   onClick={(e) => {
                     onPreview(null);
                     practice.goTo(i);
@@ -159,7 +174,7 @@ export function PracticeBar({
         <button
           type="button"
           className="practice-button"
-          aria-label="Previous chord"
+          aria-label={t('Previous chord')}
           onClick={() => {
             practice.goTo(index - 1);
           }}
@@ -169,7 +184,7 @@ export function PracticeBar({
         <button
           type="button"
           className="practice-button"
-          aria-label="Next chord"
+          aria-label={t('Next chord')}
           onClick={() => {
             practice.goTo(index + 1);
           }}
@@ -183,9 +198,9 @@ export function PracticeBar({
             practice.goTo(0);
           }}
         >
-          Restart
+          {t('Restart')}
         </button>
-        <a className="practice-close" href={closeHref} aria-label="Close this piece">
+        <a className="practice-close" href={closeHref} aria-label={t('Close this piece')}>
           ×
         </a>
       </div>
@@ -211,19 +226,20 @@ export interface LibraryProps {
 }
 
 export function Library({ route, practice, explain, onExplainChange, onPreview }: LibraryProps) {
+  const { pt, t } = useLanguage();
   return (
-    <section className="library" aria-label="Learn">
+    <section className="library" aria-label={t('Learn')}>
       <header className="library-header">
-        <h2 tabIndex={-1}>Learn to play</h2>
-        <nav className="library-tabs" aria-label="Library sections">
+        <h2 tabIndex={-1}>{t('Learn to play')}</h2>
+        <nav className="library-tabs" aria-label={t('Library sections')}>
           {TABS.map(({ tab, label }) => (
             <a key={tab} href={learnHref(tab)} aria-current={route.tab === tab ? 'page' : undefined}>
-              {label}
+              {t(label)}
             </a>
           ))}
         </nav>
         <a className="library-close" href="#/">
-          Close
+          {t('Close')}
         </a>
       </header>
       {route.tab === 'basics' && <Basics />}
@@ -237,7 +253,10 @@ export function Library({ route, practice, explain, onExplainChange, onPreview }
           />
         ) : route.piece ? (
           <p>
-            That {route.piece.kind} is not in the library. <a href={learnHref(route.tab)}>See them all</a>.
+            {pt
+              ? `Esta ${route.piece.kind === 'song' ? 'música' : 'progressão'} não está na biblioteca.`
+              : `That ${route.piece.kind} is not in the library.`}{' '}
+            <a href={learnHref(route.tab)}>{t('See them all')}</a>.
           </p>
         ) : route.tab === 'progressions' ? (
           <ProgressionList />
@@ -249,6 +268,8 @@ export function Library({ route, practice, explain, onExplainChange, onPreview }
 }
 
 function Basics() {
+  const { pt } = useLanguage();
+  if (pt) return <PortugueseBasics />;
   return (
     <div className="library-body library-basics">
       <p>
@@ -305,14 +326,75 @@ function Basics() {
   );
 }
 
+function PortugueseBasics() {
+  return (
+    <div className="library-body library-basics">
+      <p>
+        Para improvisar no Omnichord, basta escolher um acorde com um dedo. A harpa só toca notas desse
+        acorde, então tudo combina. Siga estes passos para gravar sua primeira sequência e improvisar sobre
+        ela.
+      </p>
+      <ol>
+        <li>
+          <b>Escolha uma progressão.</b> Abra a seção{' '}
+          <a href={learnHref('progressions', 'pop')}>Progressões</a>. I-V-vi-IV é um bom começo. Os botões do
+          próximo acorde se iluminam e a barra acima do instrumento mostra o acorde e as teclas. Toque o
+          acorde para avançar.
+        </li>
+        <li>
+          <b>Dedilhe.</b> Deslize pela harpa ou pelas teclas de <kbd>1</kbd> a <kbd>=</kbd>. Passe uma vez por
+          acorde, depois duas e por fim toque notas isoladas. Escolha o ritmo e a região que preferir, do
+          grave ao agudo.
+        </li>
+        <li>
+          <b>Acrescente uma batida.</b> Cada música ou progressão sugere um ritmo e um andamento. Ative{' '}
+          <b>Sincronizar</b> para o ritmo começar no primeiro acorde. O <b>Baixo automático</b> acompanha suas
+          trocas de acorde.
+        </li>
+        <li>
+          <b>Grave um loop.</b> Com o ritmo ligado, pressione <b>Gravar</b> (<kbd>Enter</kbd>), toque a
+          progressão uma vez e pressione Gravar de novo. O loop toca seus acordes e deixa as duas mãos livres
+          para a harpa. Pressione <b>Somar</b> para acrescentar outra camada de notas.
+        </li>
+        <li>
+          <b>Conheça os acordes vizinhos.</b> As colunas seguem o ciclo de quintas. Em qualquer tom maior, I,
+          IV e V ficam em três botões maiores vizinhos, com I no meio. Os acordes menores ii, vi e iii ficam
+          em três botões da fileira menor, começando três colunas à direita de IV. Com esses seis acordes você
+          toca a maioria das músicas no tom. <NeighboursButton />
+        </li>
+        <li>
+          <b>Dê mais cor.</b> Troque um acorde maior pelo de sétima para criar uma passagem para o próximo
+          acorde. Segure Maior e 7ª para um som sonhador ou Menor e 7ª para um som suave. Troque um acorde
+          maior pelo relativo menor, três colunas à direita e uma fileira abaixo, para dar um toque de
+          tristeza.
+        </li>
+        <li>
+          <b>Molde o som.</b> No trackpad, deslize dois dedos para cima para dar vibrato aos acordes longos e
+          para os lados para ajustar o brilho. Desligue a Memória e toque acordes curtos e rítmicos.
+        </li>
+        <li>
+          <b>Mude de tom.</b> Cada progressão e música tem um menu de tons. A biblioteca ajusta o controle{' '}
+          <b>Transpor</b> para encaixar os acordes nas nove colunas. Os nomes das colunas mostram o que você
+          ouve.
+        </li>
+      </ol>
+      <p>
+        Depois, experimente uma <a href={learnHref('songs')}>música</a>. As de domínio público vêm com letra.
+        Nas outras, use as cifras para acompanhar uma gravação.
+      </p>
+    </div>
+  );
+}
+
 function ProgressionList() {
+  const { pt, t } = useLanguage();
   return (
     <ul className="library-body library-list">
       {PROGRESSIONS.map((p) => (
         <li key={p.id}>
           <a href={pieceHref('progression', p.id)}>
-            <b>{p.name}</b>
-            <span>{p.nickname}</span>
+            <b>{t(p.name)}</b>
+            <span>{pt ? progressionCopy(p).nickname : p.nickname}</span>
           </a>
         </li>
       ))}
@@ -320,14 +402,15 @@ function ProgressionList() {
   );
 }
 
-function matches(song: Song, query: string): boolean {
+function matches(song: Song, query: string, t: Translate): boolean {
   const q = query.trim().toLowerCase();
-  return q === '' || `${song.title} ${song.artist}`.toLowerCase().includes(q);
+  return q === '' || `${song.title} ${song.artist} ${t(song.artist)}`.toLowerCase().includes(q);
 }
 
 function SongList() {
+  const { pt, t } = useLanguage();
   const [query, setQuery] = useState('');
-  const found = SONGS.filter((s) => matches(s, query));
+  const found = SONGS.filter((s) => matches(s, query, t));
   const groups: readonly { title: string; songs: Song[] }[] = [
     { title: 'Public domain, with words', songs: found.filter((s) => s.rights === 'public-domain') },
     { title: 'Chord charts', songs: found.filter((s) => s.rights !== 'public-domain') },
@@ -335,11 +418,11 @@ function SongList() {
   return (
     <div className="library-body">
       <label className="library-search">
-        Find a song
+        {t('Find a song')}
         <input
           type="search"
           value={query}
-          placeholder="Title or artist"
+          placeholder={t('Title or artist')}
           onChange={(e) => {
             setQuery(e.target.value);
           }}
@@ -348,14 +431,14 @@ function SongList() {
       {groups.map(
         (group) =>
           group.songs.length > 0 && (
-            <section key={group.title}>
-              <h3>{group.title}</h3>
+            <section key={t(group.title)}>
+              <h3>{t(group.title)}</h3>
               <ul className="library-list">
                 {group.songs.map((s) => (
                   <li key={s.id}>
                     <a href={pieceHref('song', s.id)}>
                       <b>{s.title}</b>
-                      <span>{s.artist}</span>
+                      <span>{t(s.artist)}</span>
                     </a>
                   </li>
                 ))}
@@ -363,10 +446,19 @@ function SongList() {
             </section>
           ),
       )}
-      {found.length === 0 && <p>No song matches “{query}”.</p>}
+      {found.length === 0 && (
+        <p>{pt ? `Nenhuma música encontrada para “${query}”.` : `No song matches “${query}”.`}</p>
+      )}
       <p className="library-fine">
-        Charts are simplified to the omnichord&apos;s chords: sus, add9 and slash chords become plain chords.
-        Words are shown only for songs in the public domain; for the others, learn the tune from a recording.
+        {pt ? (
+          'As cifras foram simplificadas para o Omnichord. Acordes sus, add9 e com baixo invertido viram acordes simples. Só as músicas em domínio público têm letra aqui. Para as demais, ouça uma gravação para aprender a melodia.'
+        ) : (
+          <>
+            Charts are simplified to the omnichord&apos;s chords: sus, add9 and slash chords become plain
+            chords. Words are shown only for songs in the public domain; for the others, learn the tune from a
+            recording.
+          </>
+        )}
       </p>
     </div>
   );
@@ -385,10 +477,12 @@ function PieceDetail({
 }) {
   const { instrument } = useServices();
   const { settings } = useInstrumentState();
+  const { pt, t } = useLanguage();
   // The chord being looked at, so leaving one card for another does not clear the newer preview.
   const previewing = useRef<string | null>(null);
   const { piece, steps, index } = practice;
-  const progression = piece.kind === 'progression' ? findProgression(piece.id) : undefined;
+  const original = piece.kind === 'progression' ? findProgression(piece.id) : undefined;
+  const progression = pt && original ? progressionCopy(original) : original;
   const song = piece.kind === 'song' ? findSong(piece.id) : undefined;
   const baseTonic = (piece.tonic - piece.shift + 12) % 12;
   const backTab: LearnTab = piece.kind === 'progression' ? 'progressions' : 'songs';
@@ -415,7 +509,7 @@ function PieceDetail({
     while (s + 1 < steps.length && (steps[s + 1]?.firstToken ?? Infinity) <= t) s++;
     return s;
   };
-  const songs = progression ? songsUsing(progression.id) : [];
+  const songs = original ? songsUsing(original.id) : [];
   const songProgression = song?.progression ? findProgression(song.progression) : undefined;
 
   // Each chord once, in the order it first comes, with the step it first comes at.
@@ -453,23 +547,28 @@ function PieceDetail({
   return (
     <article className="library-body piece">
       <a className="piece-back" href={learnHref(backTab)}>
-        ← All {backTab}
+        ← {pt ? (backTab === 'songs' ? 'Todas as músicas' : 'Todas as progressões') : `All ${backTab}`}
       </a>
       <h3>
-        {piece.title} <small>{piece.subtitle}</small>
+        {t(piece.title)}{' '}
+        <small>
+          {progression?.nickname ??
+            (song ? t(song.artist) + (song.year ? `, ${song.year}` : '') : piece.subtitle)}
+        </small>
       </h3>
       {progression && <p className="piece-summary">{inKey(progression.summary)}</p>}
-      {song?.note && <p className="library-fine">{inKey(song.note)}</p>}
+      {song?.note && <p className="library-fine">{inKey(t(song.note))}</p>}
       {songProgression && (
         <p>
-          Built on <a href={pieceHref('progression', songProgression.id)}>{songProgression.name}</a> (
-          {songProgression.nickname}).
+          {pt ? 'Baseada em' : 'Built on'}{' '}
+          <a href={pieceHref('progression', songProgression.id)}>{t(songProgression.name)}</a> (
+          {pt ? progressionCopy(songProgression).nickname : songProgression.nickname}).
         </p>
       )}
 
       <div className="piece-settings">
         <label>
-          Key{' '}
+          {t('Key')}{' '}
           <select
             value={piece.tonic}
             onChange={(e) => {
@@ -480,13 +579,15 @@ function PieceDetail({
           >
             {Array.from({ length: 12 }, (_, pc) => (
               <option key={pc} value={pc}>
-                {keyLabel(pc, piece.minor)}
-                {pc === baseTonic ? (piece.kind === 'song' ? ' (chart)' : ' (default)') : ''}
+                {keyLabel(pc, piece.minor, t)}
+                {pc === baseTonic ? t(piece.kind === 'song' ? ' (chart)' : ' (default)') : ''}
               </option>
             ))}
           </select>
         </label>
-        <span className="piece-transpose">Transpose {formatTranspose(practice.fit ?? 0)}</span>
+        <span className="piece-transpose">
+          {t('Transpose')} {formatTranspose(practice.fit ?? 0)}
+        </span>
         <button
           type="button"
           className="practice-button"
@@ -496,32 +597,45 @@ function PieceDetail({
             instrument.setTempo(piece.feel.tempo);
           }}
         >
-          {feelSet ? `Rhythm: ${feelLabel(piece.feel)}` : `Use ${feelLabel(piece.feel)}`}
+          {feelSet
+            ? `${t('Rhythm')}: ${feelLabel(piece.feel, t)}`
+            : `${pt ? 'Usar' : 'Use'} ${feelLabel(piece.feel, t)}`}
         </button>
         <ExplainSwitch mode={mode} onChange={onModeChange} />
       </div>
 
-      <section className="harmony" aria-label="Why it works">
+      <section className="harmony" aria-label={t('Why it works')}>
         <div className="harmony-why">
-          <h4>{progression ? 'Why it works' : 'Reading the buttons'}</h4>
+          <h4>{t(progression ? 'Why it works' : 'Reading the buttons')}</h4>
           {progression ? (
             <p>{inKey(mode === 'plain' ? progression.why.plain : progression.why.theory)}</p>
           ) : (
             <p>
-              The buttons this song uses are marked on the instrument with their Roman numerals in{' '}
-              {keyLabel(piece.tonic, piece.minor)}, coloured by the job each chord does. It uses{' '}
-              {unique.length} chord{unique.length === 1 ? '' : 's'}
-              {songProgression ? ` and follows ${songProgression.name}` : ''}.
+              {pt ? (
+                <>
+                  Os botões usados nesta música mostram os graus em algarismos romanos no tom de{' '}
+                  {keyLabel(piece.tonic, piece.minor, t)}. A cor indica a função de cada acorde. A música usa{' '}
+                  {unique.length} {unique.length === 1 ? 'acorde' : 'acordes'}
+                  {songProgression ? ` e segue ${t(songProgression.name)}` : ''}.
+                </>
+              ) : (
+                <>
+                  The buttons this song uses are marked on the instrument with their Roman numerals in{' '}
+                  {keyLabel(piece.tonic, piece.minor, t)}, coloured by the job each chord does. It uses{' '}
+                  {unique.length} chord{unique.length === 1 ? '' : 's'}
+                  {songProgression ? ` and follows ${songProgression.name}` : ''}.
+                </>
+              )}
             </p>
           )}
           <RoleLegend mode={mode} minor={piece.minor} />
         </div>
       </section>
 
-      <h4>{piece.kind === 'progression' ? 'The progression' : 'Chart'}</h4>
+      <h4>{t(piece.kind === 'progression' ? 'The progression' : 'Chart')}</h4>
       {piece.sections.map((section, sectionIndex) => (
         <section key={section.name} className="chart-section">
-          {piece.sections.length > 1 || piece.kind === 'song' ? <h5>{section.name}</h5> : null}
+          {piece.sections.length > 1 || piece.kind === 'song' ? <h5>{t(section.name)}</h5> : null}
           {section.lines.map((line, lineIndex) => (
             <div key={lineIndex} className="chart-line">
               <div
@@ -556,13 +670,25 @@ function PieceDetail({
                   );
                 })}
               </div>
-              {line.lyric && <p className="chart-lyric">{line.lyric}</p>}
+              {line.lyric && (
+                <p lang="en" className="chart-lyric">
+                  {line.lyric}
+                </p>
+              )}
             </div>
           ))}
         </section>
       ))}
 
-      <h4>How to play {unique.length === 1 ? 'the chord' : `the ${unique.length} chords`}</h4>
+      <h4>
+        {pt
+          ? unique.length === 1
+            ? 'Como tocar o acorde'
+            : `Como tocar os ${unique.length} acordes`
+          : unique.length === 1
+            ? 'How to play the chord'
+            : `How to play the ${unique.length} chords`}
+      </h4>
       <div className="chord-cards" style={columns}>
         {unique.map(({ chord, step }) => (
           <ChordCard
@@ -585,7 +711,7 @@ function PieceDetail({
 
       {progression && (
         <>
-          <h4>Freestyle ideas</h4>
+          <h4>{t('Freestyle ideas')}</h4>
           <ul>
             {progression.tips.map((tip) => (
               <li key={tip}>{inKey(tip)}</li>
@@ -593,13 +719,13 @@ function PieceDetail({
           </ul>
           {songs.length > 0 && (
             <>
-              <h4>Songs that use it</h4>
+              <h4>{t('Songs that use it')}</h4>
               <ul className="library-list">
                 {songs.map((s) => (
                   <li key={s.id}>
                     <a href={pieceHref('song', s.id)}>
                       <b>{s.title}</b>
-                      <span>{s.artist}</span>
+                      <span>{t(s.artist)}</span>
                     </a>
                   </li>
                 ))}
@@ -623,7 +749,8 @@ function ChartChip(props: {
   onFocusChange: (focused: boolean) => void;
 }): ReactNode {
   const { numeral, role, name, bars, keys, current, onClick, onFocusChange } = props;
-  const length = bars === 1 ? '' : bars === 0.5 ? '½ bar' : `${bars} bars`;
+  const { t } = useLanguage();
+  const length = bars === 1 ? '' : bars === 0.5 ? `½ ${t('bar')}` : `${bars} ${t('bars')}`;
   return (
     <button
       type="button"

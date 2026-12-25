@@ -2,6 +2,7 @@
 
 import { MAX_RENDER_SECONDS, renderSeconds, renderTakeToWav } from '../audio/render';
 import { parseTakeFile, takeToFile, type Take } from '../loop/take';
+import type { Translate } from './language';
 import type { Services } from './context';
 
 const SAMPLE_RATE = 44100;
@@ -73,11 +74,11 @@ function fileSafe(name: string): string {
 }
 
 /** "4 bars · 2 layers" or "3.2 s · 1 layer". */
-export function describeTake(take: Take, tempo: number): string {
-  const layers = take.layers.length === 1 ? '1 layer' : `${take.layers.length} layers`;
+export function describeTake(take: Take, tempo: number, t: Translate): string {
+  const layers = `${take.layers.length} ${t(take.layers.length === 1 ? 'layer' : 'layers')}`;
   if (take.bar !== null) {
     const bars = Math.round(take.length / take.bar);
-    return `${bars} ${bars === 1 ? 'bar' : 'bars'} · ${layers}`;
+    return `${bars} ${t(bars === 1 ? 'bar' : 'bars')} · ${layers}`;
   }
   return `${((take.length * 60) / tempo).toFixed(1)} s · ${layers}`;
 }

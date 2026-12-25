@@ -1,17 +1,36 @@
+import { LanguageSettings } from './LanguageSettings';
+import { useLanguage } from './language';
 import { usePwaState } from './context';
 
 export function Info() {
-  const pwa = usePwaState();
+  const { pt } = useLanguage();
+  const back = pt ? '← Voltar ao instrumento' : '← Back to the instrument';
   return (
     <main className="info">
       <header>
-        <h1 tabIndex={-1}>How to play</h1>
-        <p>Play with your keyboard, mouse or touch screen.</p>
+        <h1 tabIndex={-1}>{pt ? 'Como tocar' : 'How to play'}</h1>
+        <p>
+          {pt
+            ? 'Toque com o teclado, o mouse ou a tela sensível ao toque.'
+            : 'Play with your keyboard, mouse or touch screen.'}
+        </p>
+        <LanguageSettings />
         <a className="info-back" href="#/">
-          ← Back to the instrument
+          {back}
         </a>
       </header>
+      {pt ? <PortugueseInstructions /> : <EnglishInstructions />}
+      <a className="info-back info-back-end" href="#/">
+        {back}
+      </a>
+    </main>
+  );
+}
 
+function EnglishInstructions() {
+  const pwa = usePwaState();
+  return (
+    <>
       <section>
         <h2>Chords</h2>
         <p>
@@ -191,10 +210,195 @@ export function Info() {
           The real thing is way more fun, so if you enjoy this one, try to get your hands on an omnichord.
         </p>
       </section>
+    </>
+  );
+}
 
-      <a className="info-back info-back-end" href="#/">
-        ← Back to the instrument
-      </a>
-    </main>
+function PortugueseInstructions() {
+  const pwa = usePwaState();
+  return (
+    <>
+      <section>
+        <h2>Acordes</h2>
+        <p>
+          Clique ou toque nos 27 botões de acordes ou use três fileiras do teclado. <kbd>Q</kbd> <kbd>W</kbd>{' '}
+          <kbd>E</kbd> ... tocam os acordes maiores da fileira de cima, <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>{' '}
+          ... os menores da fileira do meio e <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> ... os de sétima da
+          fileira de baixo. As colunas são E♭ B♭ F C G D A E B. Assim, <kbd>Q</kbd> toca E♭ maior,{' '}
+          <kbd>D</kbd> toca F menor e <kbd>B</kbd> toca G7. Vale a posição das teclas, seja qual for o idioma
+          do teclado.
+        </p>
+        <p>Para enriquecer os acordes, segure vários botões da mesma coluna ao mesmo tempo.</p>
+        <table>
+          <tbody>
+            <tr>
+              <td>Maior + 7ª</td>
+              <td>maior com sétima maior (C + C7 = Cmaj7)</td>
+            </tr>
+            <tr>
+              <td>Menor + 7ª</td>
+              <td>menor com sétima</td>
+            </tr>
+            <tr>
+              <td>Maior + Menor + 7ª</td>
+              <td>aumentado</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Se você segurar botões de colunas diferentes, o último que apertar escolhe a coluna. Solte esse
+          botão para ouvir o acorde que continua pressionado. A regra também vale quando você segura apenas
+          Maior e Menor na mesma coluna.
+        </p>
+        <p>
+          Para formar os acordes maiores com sétima maior e os menores com sétima, o aplicativo combina duas
+          gravações. Para os aumentados, que não têm gravações próprias, ele usa o baixo gravado e sintetiza
+          as notas mais agudas.
+        </p>
+      </section>
+      <section>
+        <h2>Área de dedilhado (harpa)</h2>
+        <p>
+          As teclas de <kbd>1</kbd> a <kbd>=</kbd> tocam as 12 zonas da harpa, do grave ao agudo. Deslize o
+          dedo pelas teclas ou arraste o mouse ou os dedos pela harpa. Você pode usar várias teclas e vários
+          dedos ao mesmo tempo. A harpa toca as notas do acorde atual ou do último acorde quando nenhum botão
+          está pressionado. Antes do primeiro acorde, ela toca C maior.
+        </p>
+      </section>
+      <section>
+        <h2>Controles</h2>
+        <ul>
+          <li>
+            <b>Memória.</b> Quando está ligada, o acorde continua soando depois que você solta o botão, até
+            que escolha outro ou pressione Parar. Quando está desligada, ele só soa enquanto você segura o
+            botão.
+          </li>
+          <li>
+            <b>Volume.</b> Ajuste separadamente o volume dos acordes, da harpa e do ritmo.
+          </li>
+          <li>
+            <b>Transpor.</b> Sobe ou desce os acordes, a harpa e o baixo automático em até seis semitons.
+            Assim, as nove colunas alcançam qualquer tom, inclusive D♭, A♭ e F♯. As colunas e o visor mostram
+            o que você ouve. O loop acompanha a transposição atual.
+          </li>
+          <li>
+            <b>Duração.</b> Define por quanto tempo as notas da harpa soam, de um toque curto até o som se
+            apagar naturalmente.
+          </li>
+          <li>
+            <b>Voz.</b> Escolha o som gravado do Omnichord ou uma voz sintetizada. Para os acordes há Órgão,
+            Cordas e Palheta. Para a harpa há Caixa de música, Pinçado e Sino.
+          </li>
+          <li>
+            <b>Expressão.</b> O vibrato faz a afinação dos acordes e da harpa oscilar. Velocidade controla a
+            rapidez da oscilação. Brilho deixa o som mais fechado ou mais aberto, com o timbre original no
+            centro. Com o <b>Trackpad</b> ligado, deslize dois dedos sobre o instrumento na vertical para
+            mudar o vibrato e na horizontal para mudar o brilho. O painel de controles, a biblioteca e o
+            restante da página continuam com a rolagem normal. Segure <kbd>Option</kbd> (<kbd>Alt</kbd>) para
+            rolar a página de qualquer lugar ou desligue o Trackpad para usar sempre a rolagem normal.
+          </li>
+          <li>
+            <b>Ritmo.</b> Escolha entre rock, valsa, rock lento, latino, foxtrot e swing. Use{' '}
+            <kbd>Espaço</kbd> ou o botão Iniciar para ligar e parar o ritmo. Andamento muda a velocidade sem
+            alterar a afinação da bateria.
+          </li>
+          <li>
+            <b>Baixo automático</b> O baixo e o acorde acompanham o ritmo e seguem o acorde escolhido.
+            Desligue essa opção para sustentar o acorde sobre a bateria.
+          </li>
+          <li>
+            <b>Sincronizar.</b> O ritmo começa no próximo acorde que você tocar.
+          </li>
+          <li>
+            <b>Parar</b> (<kbd>Esc</kbd>) silencia tudo, inclusive o loop.
+          </li>
+        </ul>
+        <p>
+          As configurações ficam salvas neste dispositivo. Alguns teclados têm limitações físicas e não
+          reconhecem certas combinações de três ou mais teclas ao mesmo tempo.
+        </p>
+      </section>
+      <section>
+        <h2>Aprender acordes e músicas</h2>
+        <p>
+          O link <a href="#/learn">Aprender acordes e músicas</a> no rodapé abre uma biblioteca abaixo do
+          instrumento com dicas de improvisação, progressões comuns e músicas para tocar. Ao abrir uma
+          progressão ou música, os botões do próximo acorde se iluminam e a barra acima do instrumento mostra
+          o acorde e as teclas. Toque o acorde para avançar. No fim, o guia recomeça. Você pode mudar o tom de
+          qualquer música ou progressão. A biblioteca ajusta o controle Transpor para encaixar os acordes nos
+          botões e sugere um ritmo e um andamento.
+        </p>
+      </section>
+      <section>
+        <h2>Loop</h2>
+        <p>
+          O loop grava o que você toca e repete a gravação, como um pedal de loop. Assim, você pode dedilhar
+          sobre seus próprios acordes.
+        </p>
+        <ul>
+          <li>
+            <b>Gravar</b> (<kbd>Enter</kbd>) prepara a gravação. Sem ritmo, a gravação começa na primeira nota
+            ou acorde e termina assim que você pressiona Gravar de novo. Com o ritmo ligado, ela começa no
+            próximo compasso. A duração é arredondada para compassos inteiros e as trocas de acorde se alinham
+            às colcheias.
+          </li>
+          <li>
+            Durante a reprodução, o som dos acordes, o baixo automático e a harpa seguem os acordes do loop.
+            Os botões de acordes ficam inativos até você parar o loop, a menos que a gravação não tenha trocas
+            de acorde.
+          </li>
+          <li>
+            <b>Somar</b> (<kbd>Enter</kbd> de novo) sobrepõe notas da harpa ao loop até que você pressione o
+            botão novamente. <b>Desfazer</b> remove a última camada. Pressione <b>Limpar</b> duas vezes para
+            apagar o loop.
+          </li>
+          <li>
+            <b>Tocar / Parar</b> inicia e interrompe o loop sem apagá-lo. Se você gravou com ritmo, ele começa
+            junto. <kbd>Esc</kbd> também para o loop.
+          </li>
+          <li>
+            <b>Gravações…</b> permite salvar e carregar loops neste dispositivo e exportar o loop atual como
+            áudio WAV, com uma ou mais repetições, ou como arquivo de gravação para guardar ou transferir. Os
+            loops seguem o andamento, então você pode acelerar ou desacelerar uma gravação.
+          </li>
+        </ul>
+        <p>O loop atual é mantido quando você recarrega a página.</p>
+      </section>
+      <section>
+        <h2>Uso offline</h2>
+        <p>
+          Após a primeira visita, o navegador armazena tudo, inclusive os sons. O instrumento funciona sem
+          conexão e pode ser instalado como aplicativo.{' '}
+          {pwa.offlineReady
+            ? 'Esta cópia já funciona offline.'
+            : 'O armazenamento offline ainda não está ativo nesta página.'}
+        </p>
+      </section>
+      <section>
+        <h2>Sons</h2>
+        <p>
+          Os sons do Omnichord foram gravados em um <span className="nowrap">OM-27</span>. Algumas frequências
+          agudas dos acordes foram filtradas para reduzir o zumbido. Você pode{' '}
+          <a href="https://drive.google.com/open?id=0B1msnJF9MDkSLXJEcDRjY3lNcTA">
+            baixar as amostras originais aqui
+          </a>
+          .
+        </p>
+      </section>
+      <section>
+        <h2>Créditos</h2>
+        <p>
+          Baseado no <a href="https://github.com/arcticmatt/online-omnichord">online-omnichord</a> de
+          arcticmatt (<a href="https://twitter.com/pencilflip">@pencilflip</a>), o projeto por trás do site
+          onlineomnichord.com. O código e as gravações do <span className="nowrap">OM-27</span> desse projeto
+          deram origem a este aplicativo. Omnichord é uma marca da Suzuki. Este projeto é independente da
+          Suzuki.
+        </p>
+        <p>
+          O instrumento de verdade é ainda mais divertido. Se você gostou desta versão, experimente tocar um
+          Omnichord de verdade.
+        </p>
+      </section>
+    </>
   );
 }

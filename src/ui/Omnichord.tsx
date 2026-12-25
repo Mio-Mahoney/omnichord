@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { USUAL_SPELLING, type SoundingChord } from '../library/chart';
 import { learnHref, type LearnRoute } from '../library/route';
 import { reloadWithUpdate } from '../pwa';
+import { useLanguage } from './language';
+import { LanguageSettings } from './LanguageSettings';
 import { ChordButtons } from './ChordButtons';
 import { Controls } from './Controls';
 import { Display } from './Display';
@@ -19,6 +21,7 @@ import { useTrackpad } from './useTrackpad';
 /** The instrument, with the learning library under it when `learn` is set. */
 export function Omnichord({ learn }: { learn: LearnRoute | null }) {
   const services = useServices();
+  const { t, pt } = useLanguage();
   const pwa = usePwaState();
   const practice = usePractice(learn?.piece);
   const [explain, setExplain] = useExplain();
@@ -47,10 +50,10 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
       )}
       {/* Focusable from code only: where keyboard focus lands on returning to the instrument. */}
       <div className="instrument" role="group" aria-label="Omnichord" tabIndex={-1}>
-        <section ref={controlsRef} className="panel panel-controls" aria-label="Controls">
+        <section ref={controlsRef} className="panel panel-controls" aria-label={t('Controls')}>
           <Controls />
         </section>
-        <section className="panel panel-chords" aria-label="Chords">
+        <section className="panel panel-chords" aria-label={t('Chords')}>
           <header className="brand">
             <span className="brand-name">online omnichord</span>
             <Display spelling={spelling} />
@@ -58,7 +61,7 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
           <ChordButtons target={practice?.target ?? null} overlay={overlay.buttons} spelling={spelling} />
           <LoopControls />
         </section>
-        <section className="panel panel-strum" aria-label="Strumplate">
+        <section className="panel panel-strum" aria-label={t('Strumplate')}>
           <Strumplate guide={overlay.plate} />
           <button
             type="button"
@@ -67,25 +70,41 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
               stopAll(services);
             }}
           >
-            Stop <kbd>Esc</kbd>
+            {t('Stop')} <kbd>Esc</kbd>
           </button>
         </section>
       </div>
       <footer className="footer">
         <span className="hint">
-          Chords <kbd>Q</kbd>-<kbd>O</kbd> <kbd>A</kbd>-<kbd>L</kbd> <kbd>Z</kbd>-<kbd>.</kbd> · Strum{' '}
-          <kbd>1</kbd>-<kbd>=</kbd> · Rhythm <kbd>Space</kbd> · Loop <kbd>Enter</kbd> · Vibrato and tone:
-          two-finger scroll (<kbd>⌥</kbd> + scroll moves the page)
+          {t('Chords')} <kbd>Q</kbd>-<kbd>O</kbd> <kbd>A</kbd>-<kbd>L</kbd> <kbd>Z</kbd>-<kbd>.</kbd> ·{' '}
+          {t('Strum')} <kbd>1</kbd>-<kbd>=</kbd> · {t('Rhythm')} <kbd>{t('Space')}</kbd> · Loop{' '}
+          <kbd>Enter</kbd> ·{' '}
+          {pt ? (
+            <>
+              Vibrato e brilho com dois dedos (<kbd>⌥</kbd> + rolagem move a página)
+            </>
+          ) : (
+            <>
+              Vibrato and tone: two-finger scroll (<kbd>⌥</kbd> + scroll moves the page)
+            </>
+          )}
         </span>
         {pwa.updateAvailable ? (
           <button type="button" className="link-button" onClick={reloadWithUpdate}>
-            New version: reload
+            {t('New version: reload')}
           </button>
         ) : (
-          pwa.offlineReady && <span className="offline">Works offline</span>
+          pwa.offlineReady && <span className="offline">{t('Works offline')}</span>
         )}
-        {learn ? <a href="#/">Close library</a> : <a href={learnHref()}>Learn chords &amp; songs</a>}
-        <a href="#/info">Instructions &amp; info</a>
+        <div className="footer-actions">
+          {learn ? (
+            <a href="#/">{t('Close library')}</a>
+          ) : (
+            <a href={learnHref()}>{t('Learn chords & songs')}</a>
+          )}
+          <a href="#/info">{t('Instructions & info')}</a>
+          <LanguageSettings />
+        </div>
       </footer>
       {learn && (
         <Library

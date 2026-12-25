@@ -8,7 +8,11 @@ import { DEFAULT_SETTINGS, TEMPO_RANGE, TRANSPOSE_RANGE, type Settings } from '.
 const KEY = 'online-omnichord:settings:v1';
 
 function defaultStorage(): Storage | undefined {
-  return typeof localStorage === 'undefined' ? undefined : localStorage;
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
 }
 
 export function loadSettings(storage: Storage | undefined = defaultStorage()): Settings {
