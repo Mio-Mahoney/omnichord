@@ -7,6 +7,7 @@ import { Looper } from './loop/Looper';
 import { RecordingEngine } from './loop/recordingEngine';
 import { TakeStorage } from './loop/storage';
 import { registerServiceWorker } from './pwa';
+import { applyAccent } from './ui/accents';
 import { App } from './ui/App';
 import { ServicesContext } from './ui/context';
 import { whenScreenSupported } from './ui/smallScreen';
@@ -39,8 +40,8 @@ for (const type of ['pointerdown', 'keydown'] as const) {
   );
 }
 
-// A random pastel backdrop on every visit, as in the original.
-document.documentElement.style.setProperty('--backdrop-hue', String(Math.floor(Math.random() * 360)));
+// A different accent colour on every visit.
+applyAccent();
 
 // Read-only handle for diagnostics and end-to-end tests.
 Object.defineProperty(window, '__omnichord', { value: { engine, instrument, looper } });

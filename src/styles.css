@@ -1,27 +1,31 @@
-/* Original look inspired by 80s chord-harp instruments: ivory case, amber display, smoked strumplate. */
+/* Original look inspired by 80s chord-harp instruments: cream case, amber display, harp strings. */
 
 :root {
+  --backdrop: #d9dbdb;
+  /* Lines, wordmark, grille, sliders: picked on every visit (see accents.ts). */
   --trim: #2b3f73;
-  --backdrop-hue: 40;
-  --backdrop: hsl(var(--backdrop-hue) 70% 88%);
+  --case-light: #fbf8f0;
+  --case-dark: #e9e3d5;
   --case: #ece5d6;
   --case-edge: #cfc5b0;
-  --panel: #e0d7c4;
-  --panel-inset: #d3c9b3;
+  --panel: #e6e2d8;
+  --panel-inset: #dedacf;
   --ink: #2c2925;
-  --ink-soft: #6b6458;
+  --ink-soft: #5a564e;
   --key: #faf7f0;
-  --key-edge: #bfb49d;
+  --key-edge: #c0bbae;
   --accent: #ffb238;
   --accent-strong: #ff8a00;
   --accent-glow: rgb(255 170 50 / 55%);
-  --plate: #2a2a2f;
-  --plate-line: #47464f;
+  --plate: #232329;
+  --plate-ink: #e9e7f0;
   --display-bg: #17130f;
   --display-ink: #ffb54a;
-  --display-dim: #6b4a22;
+  --display-dim: #a5753a;
   --radius: 14px;
-  --focus: 0 0 0 3px #2f6fde;
+  --offline: #2a6235;
+  --focus-ring: #2f6fde;
+  --focus: 0 0 0 3px var(--focus-ring);
 
   color-scheme: light;
   font-family:
@@ -91,23 +95,25 @@ a:focus-visible {
   justify-content: center;
   gap: 14px;
   min-height: 100dvh;
-  padding: 20px;
+  padding: 12px;
 }
 
 .instrument {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(230px, 1fr) minmax(470px, 2.7fr) minmax(130px, 0.75fr);
   gap: 14px;
-  width: min(1240px, 100%);
-  height: clamp(520px, calc(100dvh - 110px), 720px);
-  padding: 16px;
-  border-radius: 28px;
-  background: linear-gradient(170deg, #f4eee2, var(--case) 45%, #e2d9c6);
+  width: min(1400px, 100%);
+  height: clamp(520px, calc(100dvh - 110px), 800px);
+  /* The bottom margin leaves room for the case's lower edge, drawn as a shadow. */
+  margin-bottom: 10px;
+  padding: 28px 30px 30px;
+  border: 2px solid var(--trim);
+  border-radius: 70px 110px 120px 80px;
+  background: linear-gradient(170deg, var(--case-light), var(--case-dark));
   box-shadow:
-    0 1px 0 #fff inset,
-    0 -2px 0 var(--case-edge) inset,
-    0 24px 50px -18px rgb(40 30 10 / 45%),
-    0 4px 10px rgb(40 30 10 / 15%);
+    0 10px 0 var(--trim),
+    0 26px 30px -10px rgb(20 25 40 / 30%);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -115,11 +121,47 @@ a:focus-visible {
 .panel {
   min-width: 0;
   min-height: 0;
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow:
-    0 2px 4px rgb(60 45 20 / 18%) inset,
-    0 1px 0 #fff8;
+}
+
+.instrument-case,
+.speaker-grille {
+  display: none;
+}
+
+/* With room for it, the full silhouette: the drawn case and a speaker grille in a fourth column. */
+@media (min-width: 1280px) {
+  .instrument {
+    isolation: isolate;
+    grid-template-columns: minmax(230px, 266px) minmax(470px, 1fr) minmax(130px, 150px) 138px;
+    margin-bottom: 0;
+    /* Keeps the panels inside the curves of the case. */
+    padding: 40px 26px 78px 84px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .instrument-case {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 12px 12px rgb(20 25 40 / 25%));
+    pointer-events: none;
+  }
+
+  .speaker-grille {
+    display: block;
+    align-self: center;
+    width: 100%;
+    /* Smaller in a short window, where the case curves in sooner. */
+    max-height: 80%;
+    fill: var(--trim);
+    pointer-events: none;
+  }
 }
 
 /* ---- Controls ---------------------------------------------------------------------------------- */
@@ -127,7 +169,7 @@ a:focus-visible {
 .panel-controls {
   position: relative;
   overflow-y: auto;
-  padding: 12px;
+  padding: 4px 12px;
   scrollbar-width: thin;
   scrollbar-color: var(--key-edge) transparent;
 }
@@ -135,31 +177,22 @@ a:focus-visible {
 .controls {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* useScrollHint shows a fade when more controls are below the panel's edge.
    On macOS the scrollbar may stay hidden until you scroll. */
-.panel-controls[data-more-below]::after {
-  content: '';
-  position: sticky;
-  bottom: -12px;
-  display: block;
-  height: 36px;
-  /* Offset the fade by its height so it cannot cause overflow itself. */
-  margin: -36px -12px 0;
-  border-radius: 0 0 var(--radius) var(--radius);
-  background: linear-gradient(rgb(224 215 196 / 0%), var(--panel) 85%);
-  pointer-events: none;
+.panel-controls[data-more-below] {
+  mask-image: linear-gradient(#000 calc(100% - 36px), transparent);
 }
 
 .control-group {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding: 9px 10px;
+  padding: 8px 7px;
+  border: 1.5px solid var(--trim);
   border-radius: 10px;
-  background: var(--panel-inset);
 }
 
 .control-group h2 {
@@ -168,7 +201,7 @@ a:focus-visible {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: var(--trim);
 }
 
 .toggle,
@@ -236,9 +269,10 @@ a:focus-visible {
 }
 
 .pattern-button[aria-checked='true'] {
-  border-color: var(--accent-strong);
-  background: var(--accent);
-  box-shadow: 0 2px 0 var(--accent-strong);
+  border-color: var(--trim);
+  background: var(--trim);
+  box-shadow: none;
+  color: #fff;
 }
 
 .rhythm-transport {
@@ -285,7 +319,7 @@ html:lang(pt) .slider {
      the controls panel 36px taller there and pushed Trackpad under the fade at 1920x1080. */
   height: 16px;
   margin: 0;
-  accent-color: var(--accent-strong);
+  accent-color: var(--trim);
   cursor: pointer;
 }
 
@@ -330,8 +364,8 @@ html:lang(pt) .slider {
 .panel-chords {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 18px 18px;
+  gap: 12px;
+  padding: 4px 10px;
 }
 
 .brand {
@@ -339,15 +373,18 @@ html:lang(pt) .slider {
   align-items: stretch;
   justify-content: space-between;
   gap: 16px;
+  container-type: inline-size;
 }
 
 .brand-name {
   align-self: center;
-  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+  font-size: clamp(1.4rem, 5.2cqi, 2.5rem);
   font-weight: 800;
   font-style: italic;
-  letter-spacing: -0.02em;
-  color: #4a4136;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  color: var(--trim);
 }
 
 .display {
@@ -585,6 +622,13 @@ html:lang(pt) .slider {
   padding: 12px;
 }
 
+/* Clear of the case where it tapers, above and below. */
+@media (min-width: 1280px) {
+  .panel-strum {
+    padding: 36px 4px 34px;
+  }
+}
+
 .strumplate {
   position: relative;
   display: flex;
@@ -592,11 +636,10 @@ html:lang(pt) .slider {
   flex-direction: column-reverse;
   min-height: 0;
   overflow: hidden;
-  border-radius: 10px;
-  background: linear-gradient(90deg, #232328, var(--plate) 30%, #34343b 70%, #232328);
-  box-shadow:
-    0 3px 8px rgb(0 0 0 / 55%) inset,
-    0 1px 0 #fffa;
+  border-radius: 12px;
+  background: var(--plate);
+  /* Not a border: the pointer maps to zones by position over the whole box. */
+  box-shadow: 0 0 0 2px var(--trim);
   cursor: pointer;
   touch-action: none;
 }
@@ -610,9 +653,9 @@ html:lang(pt) .slider {
   min-height: 0;
   align-items: center;
   justify-content: space-between;
+  gap: 9px;
   padding: 0 10px;
-  border-top: 1px solid var(--plate-line);
-  color: #c9c7d3;
+  color: var(--plate-ink);
   font:
     600 0.72rem ui-monospace,
     SFMono-Regular,
@@ -622,21 +665,27 @@ html:lang(pt) .slider {
   transition: background-color 120ms;
 }
 
-.strum-zone:last-child {
-  border-top: none;
-}
-
 .strum-zone[data-held] {
   background: rgb(255 178 56 / 28%);
   color: #ffe2b0;
 }
 
 .strum-note {
-  color: #a9a7b5;
+  min-width: 2ch;
+  text-align: right;
 }
 
-.strum-zone[data-held] .strum-note {
-  color: inherit;
+/* A metal string between the labels, however much room they leave it. It glows while it is played. */
+.strum-string {
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(#fff, #a9a9b2);
+}
+
+.strum-zone[data-held] .strum-string {
+  background: var(--accent);
+  box-shadow: 0 0 10px 2px var(--accent-glow);
 }
 
 .strum-pluck {
@@ -677,8 +726,8 @@ html:lang(pt) .slider {
   align-items: center;
   gap: 8px 10px;
   padding: 8px 10px;
+  border: 1.5px solid var(--trim);
   border-radius: 10px;
-  background: var(--panel-inset);
 }
 
 .loop-deck-title {
@@ -687,7 +736,7 @@ html:lang(pt) .slider {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: var(--trim);
 }
 
 .loop-buttons {
@@ -746,7 +795,8 @@ html:lang(pt) .slider {
 
 .loop-progress {
   position: relative;
-  flex: 1 1 150px;
+  /* Wide enough for "Press Rec to record a loop", or it moves to the second row. */
+  flex: 1 1 205px;
   min-width: 150px;
   height: 24px;
   overflow: hidden;
@@ -1254,7 +1304,7 @@ html:lang(pt) .slider {
 
 .offline {
   font-weight: 600;
-  color: #2f6b3a;
+  color: var(--offline);
 }
 
 .link-button {
@@ -1363,7 +1413,7 @@ html:lang(pt) .slider {
 }
 
 .page[data-practice] .instrument {
-  height: clamp(500px, calc(100dvh - 190px), 700px);
+  height: clamp(500px, calc(100dvh - 190px), 800px);
 }
 
 .practice-bar {
@@ -1510,7 +1560,10 @@ html:lang(pt) .slider {
  * pointer events, so playing is never in the way.
  */
 .chord-buttons[data-overlay] .chord-button:not([data-marked], [data-held], [data-lit], [data-target]) {
-  opacity: 0.5;
+  /* Opaque, so the frame's lines do not show through. */
+  border-color: #d8d2c4;
+  background: #f3efe4;
+  box-shadow: 0 2px 0 #d8d2c4;
 }
 
 .chord-button[data-marked]:not([data-held], [data-lit]) {
@@ -2242,8 +2295,8 @@ html:lang(pt) .slider {
       'strum'
       'controls';
     height: auto;
-    padding: 10px;
-    border-radius: 20px;
+    padding: 14px;
+    border-radius: 28px 44px 48px 32px;
   }
 
   .panel-chords {
@@ -2269,19 +2322,23 @@ html:lang(pt) .slider {
 
   .strumplate {
     flex-direction: row;
-    background: linear-gradient(180deg, #232328, var(--plate) 30%, #34343b 70%, #232328);
   }
 
   .strum-zone {
     flex-direction: column;
     justify-content: space-between;
+    gap: 5px;
     padding: 8px 0;
-    border-top: none;
-    border-left: 1px solid var(--plate-line);
   }
 
-  .strum-zone:first-child {
-    border-left: none;
+  .strum-string {
+    width: 3px;
+    height: auto;
+    background: linear-gradient(90deg, #fff, #a9a9b2);
+  }
+
+  .strum-note {
+    min-width: 0;
   }
 
   .strum-tone {

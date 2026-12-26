@@ -7,6 +7,7 @@ import { LanguageSettings } from './LanguageSettings';
 import { ChordButtons } from './ChordButtons';
 import { Controls } from './Controls';
 import { Display } from './Display';
+import { InstrumentCase, SpeakerGrille } from './InstrumentCase';
 import { Library, PracticeBar } from './Learn';
 import { LoopControls } from './LoopControls';
 import { Strumplate } from './Strumplate';
@@ -50,15 +51,16 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
       )}
       {/* Focusable from code only: where keyboard focus lands on returning to the instrument. */}
       <div className="instrument" role="group" aria-label="Omnichord" tabIndex={-1}>
+        <InstrumentCase />
         <section ref={controlsRef} className="panel panel-controls" aria-label={t('Controls')}>
           <Controls />
         </section>
         <section className="panel panel-chords" aria-label={t('Chords')}>
+          <ChordButtons target={practice?.target ?? null} overlay={overlay.buttons} spelling={spelling} />
           <header className="brand">
             <span className="brand-name">online omnichord</span>
             <Display spelling={spelling} />
           </header>
-          <ChordButtons target={practice?.target ?? null} overlay={overlay.buttons} spelling={spelling} />
           <LoopControls />
         </section>
         <section className="panel panel-strum" aria-label={t('Strumplate')}>
@@ -73,6 +75,7 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
             {t('Stop')} <kbd>Esc</kbd>
           </button>
         </section>
+        <SpeakerGrille />
       </div>
       <footer className="footer">
         <span className="hint">

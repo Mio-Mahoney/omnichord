@@ -66,7 +66,20 @@ test('the page scrolls outside the instrument, and with Option held over it', as
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   expect((await expression(page)).vibrato).toBe(0);
 
-  // Without Option the instrument still takes the gesture.
+  // Without Option the instrument still takes the gesture. Let the page finish gliding first: aimed at
+  // while it moves, the chords can end up above the window.
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  await expect
+    .poll(async () => {
+      const y = await scrollY();
+      await page.waitForTimeout(100);
+      return (await scrollY()) === y;
+    })
+    .toBe(true);
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await expect.poll(scrollY).toBe(0);
   await overChords(page);
   await page.mouse.wheel(0, 300);
   await expect.poll(async () => (await expression(page)).vibrato).toBeCloseTo(0.5);

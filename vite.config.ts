@@ -42,5 +42,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
+    // Vitest empties stylesheets unless told otherwise; accents.test.ts reads the colours in this one.
+    css: { include: [/src\/styles\.css/] },
   },
 });

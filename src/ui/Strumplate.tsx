@@ -82,6 +82,7 @@ export function Strumplate({ guide = null }: { guide?: PlateGuide | null }) {
             <span className="strum-key" aria-hidden="true">
               {strumKeyLabel(z)}
             </span>
+            <span className="strum-string" />
             {tone ? (
               <span className="strum-tone" aria-hidden="true">
                 <span className="strum-degree">{guide.mode === 'theory' ? tone.degree : tone.plain}</span>
