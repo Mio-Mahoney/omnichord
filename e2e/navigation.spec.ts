@@ -181,6 +181,42 @@ for (const { name, viewport } of SIZES) {
   });
 }
 
+for (const { name, viewport } of SIZES) {
+  test(`the offline message arriving late does not move the lesson (${name})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    // Hold the offline copy back until the page has been measured.
+    await page.addInitScript(() => {
+      const container = navigator.serviceWorker;
+      const register = container.register.bind(container);
+      const released = new Promise<void>((resolve) => {
+        window.addEventListener(
+          'test:allow-offline',
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
+      });
+      container.register = async (...args) => {
+        await released;
+        return register(...args);
+      };
+    });
+    await page.goto('./#/learn/progressions/pop');
+    await expect(page.getByTestId('practice-next')).toBeVisible();
+    const message = page.getByText('Works offline', { exact: true });
+    await expect(message).toBeHidden();
+    const footerHeight = () =>
+      page.locator('.footer').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    const before = await footerHeight();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('test:allow-offline'));
+    });
+    await expect(message).toBeVisible({ timeout: 30_000 });
+    expect(await footerHeight()).toBe(before);
+  });
+}
+
 test('views glide into place when motion is allowed', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openInstrument(page);

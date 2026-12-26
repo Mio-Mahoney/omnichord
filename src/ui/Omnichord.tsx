@@ -92,13 +92,20 @@ export function Omnichord({ learn }: { learn: LearnRoute | null }) {
             </>
           )}
         </span>
-        {pwa.updateAvailable ? (
-          <button type="button" className="link-button" onClick={reloadWithUpdate}>
+        {/* Always laid out, so the footer keeps its height and the lesson below it stays put. */}
+        <span className="footer-status">
+          <span className="offline" data-shown={pwa.offlineReady && !pwa.updateAvailable}>
+            {t('Works offline')}
+          </span>
+          <button
+            type="button"
+            className="link-button"
+            data-shown={pwa.updateAvailable}
+            onClick={reloadWithUpdate}
+          >
             {t('New version: reload')}
           </button>
-        ) : (
-          pwa.offlineReady && <span className="offline">{t('Works offline')}</span>
-        )}
+        </span>
         <div className="footer-actions">
           {learn ? (
             <a href="#/">{t('Close library')}</a>

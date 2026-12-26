@@ -1319,6 +1319,21 @@ html:lang(pt) .slider {
   font-weight: 600;
 }
 
+/* Both messages share one cell and keep their space while hidden: they arrive after the page has
+   loaded, and must not change the footer's height. */
+.footer-status {
+  display: inline-grid;
+  place-items: center;
+}
+
+.footer-status > * {
+  grid-area: 1 / 1;
+}
+
+.footer-status > [data-shown='false'] {
+  visibility: hidden;
+}
+
 .offline {
   font-weight: 600;
   color: var(--offline);
