@@ -295,6 +295,15 @@ html:lang(pt) .rhythm-transport button {
   padding-inline: 4px;
 }
 
+html:lang(pt) .loop-deck,
+html:lang(pt) .loop-status {
+  column-gap: 6px;
+}
+
+html:lang(pt) .loop-takes {
+  padding-inline: 5px;
+}
+
 html:lang(pt) .loop-buttons button {
   gap: 4px;
 }
@@ -793,11 +802,19 @@ html:lang(pt) .slider {
   background: #ff4d2e;
 }
 
+.loop-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Move the readout and saved takes together when the deck wraps. */
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
 .loop-progress {
   position: relative;
-  /* Wide enough for "Press Rec to record a loop", or it moves to the second row. */
-  flex: 1 1 205px;
-  min-width: 150px;
+  flex: 1;
+  min-width: 0;
   height: 24px;
   overflow: hidden;
   border-radius: 6px;

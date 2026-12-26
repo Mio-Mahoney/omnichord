@@ -1,4 +1,5 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
+import { useLanguage, type Translate } from './language';
 import { chordKeyLabel } from '../input/keymap';
 import { USUAL_SPELLING, columnName, type Spelling } from '../library/chart';
 import type { Role } from '../library/harmony';
@@ -36,6 +37,7 @@ export function ChordButtons({
 }) {
   const { instrument, engine } = useServices();
   const state = useInstrumentState();
+  const { t } = useLanguage();
   const sounding = state.soundingChord;
   const litRows = sounding ? rowsForQuality(sounding.quality) : [];
   const targetRows = target ? rowsForQuality(target.quality) : [];
@@ -62,14 +64,14 @@ export function ChordButtons({
       ref={group}
       className="chord-buttons"
       role="group"
-      aria-label="Chord buttons"
+      aria-label={t('Chord buttons')}
       data-locked={state.chordsFollowLoop || undefined}
       data-overlay={overlay ? true : undefined}
       aria-describedby={state.chordsFollowLoop ? 'chords-locked' : undefined}
     >
       {state.chordsFollowLoop && (
         <p className="chord-lock" id="chords-locked">
-          Chords follow the loop
+          {t('Chords follow the loop')}
         </p>
       )}
       <ChordFrame />
@@ -81,7 +83,7 @@ export function ChordButtons({
       {ROWS.map((row, rowIndex) => (
         <div key={row} className="chord-row" style={{ '--row': rowIndex } as CSSProperties}>
           <span className="chord-row-label" aria-hidden="true">
-            {ROW_LABEL[row]}
+            {t(ROW_LABEL[row])}
           </span>
           {ROOTS.map((root) => {
             const button = { root, row };
@@ -104,8 +106,8 @@ export function ChordButtons({
                 data-role={marks?.[0]?.role}
                 data-preview={previewed || undefined}
                 aria-pressed={held}
-                aria-label={`${columnName(root, transpose, spelling)} ${ROW_LABEL[row]} (key ${key})`}
-                aria-description={marks && overlay ? describeMarks(marks, overlay) : undefined}
+                aria-label={`${columnName(root, transpose, spelling)} ${t(ROW_LABEL[row])} (${t('key')} ${key})`}
+                aria-description={marks && overlay ? describeMarks(marks, overlay, t) : undefined}
                 onPointerDown={(e) => {
                   onPointerDown(e, button);
                 }}
@@ -180,13 +182,13 @@ function fitKey(overlay: Overlay): string {
   return `${overlay.mode} ${overlay.showSteps ? overlay.current : ''} ${marks.join(' ')}`;
 }
 
-function describeMarks(marks: readonly ButtonMark[], overlay: Overlay): string {
+function describeMarks(marks: readonly ButtonMark[], overlay: Overlay, t: Translate): string {
   return marks
     .map((m) => {
       const steps = overlay.showSteps
-        ? `, step${m.steps.length > 1 ? 's' : ''} ${m.steps.map((s) => s + 1).join(' and ')}`
+        ? `, ${t(m.steps.length > 1 ? 'steps' : 'step')} ${m.steps.map((s) => s + 1).join(t(' and '))}`
         : '';
-      return `${m.numeral}, ${roleLabel(m.role, overlay.mode)}${steps}`;
+      return `${m.numeral}, ${t(roleLabel(m.role, overlay.mode))}${steps}`;
     })
     .join('; ');
 }

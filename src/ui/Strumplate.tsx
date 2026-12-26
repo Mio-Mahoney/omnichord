@@ -1,4 +1,5 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
+import { useLanguage } from './language';
 import { strumKeyLabel } from '../input/keymap';
 import { STRUM_ZONES, noteName, strumNotes } from '../music/theory';
 import { useInstrumentState, useServices } from './context';
@@ -15,6 +16,7 @@ const ZONES = Array.from({ length: STRUM_ZONES }, (_, z) => z);
 export function Strumplate({ guide = null }: { guide?: PlateGuide | null }) {
   const { instrument, engine } = useServices();
   const state = useInstrumentState();
+  const { t } = useLanguage();
   const plateRef = useRef<HTMLDivElement>(null);
   const activePointers = useRef(new Set<number>());
   // Labelled with the notes as they sound, transpose included.
@@ -51,7 +53,7 @@ export function Strumplate({ guide = null }: { guide?: PlateGuide | null }) {
       ref={plateRef}
       className="strumplate"
       role="group"
-      aria-label="Strumplate: drag across it to strum, or press keys 1 to ="
+      aria-label={t('Strumplate: drag across it to strum, or press keys 1 to =')}
       aria-description={guide ? guide.description : undefined}
       data-guide={guide ? true : undefined}
       data-role={guide?.role}
@@ -85,7 +87,7 @@ export function Strumplate({ guide = null }: { guide?: PlateGuide | null }) {
             <span className="strum-string" />
             {tone ? (
               <span className="strum-tone" aria-hidden="true">
-                <span className="strum-degree">{guide.mode === 'theory' ? tone.degree : tone.plain}</span>
+                <span className="strum-degree">{guide.mode === 'theory' ? tone.degree : t(tone.plain)}</span>
                 <span className="strum-name">{tone.name}</span>
               </span>
             ) : (

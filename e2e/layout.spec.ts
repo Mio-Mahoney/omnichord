@@ -38,6 +38,21 @@ for (const size of WINDOWS) {
   });
 }
 
+test('Portuguese loop controls keep Gravações beside the readout when wrapping', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('online-omnichord:language:v1', 'pt-BR'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openInstrument(page);
+  const takes = page.getByRole('button', { name: 'Gravações…', exact: true });
+  const record = page.locator('.loop-rec');
+  const label = page.getByText('Pressione Gravar', { exact: true });
+  const top = (element: Locator) => element.evaluate((el) => el.getBoundingClientRect().top);
+  expect(await top(takes)).toBe(await top(record));
+  await page.setViewportSize({ width: 1024, height: 768 });
+  expect(await top(takes)).toBeGreaterThan(await top(record));
+  expect(Math.abs((await top(takes)) - (await top(label)))).toBeLessThan(5);
+  expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
 test('on a large screen every control fits with no scrolling and no fade', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openInstrument(page);

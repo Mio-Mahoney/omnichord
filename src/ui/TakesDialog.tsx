@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useLanguage } from './language';
 import type { SavedTake, TakeLibrary } from '../loop/storage';
 import type { Take } from '../loop/take';
 import { useInstrumentState, useLooperState, useServices } from './context';
@@ -9,6 +10,7 @@ const REPEATS = [1, 2, 4, 8] as const;
 /** The takes window: save the loop, export it as audio, and load or import saved takes. */
 export function TakesDialog({ onClose }: { onClose: () => void }) {
   const services = useServices();
+  const { t, pt, language } = useLanguage();
   const { looper, takes, instrument } = services;
   const { take, phase } = useLooperState();
   const { settings } = useInstrumentState();
@@ -21,7 +23,7 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
   const saved = library.takes;
   // Read once: recording a new loop replaces the unreadable one.
   const [workingLost] = useState(() => takes.workingIsUnreadable());
-  const [name, setName] = useState(() => takes.nextName());
+  const [name, setName] = useState(() => takes.nextName(t('Take')));
   const [repeats, setRepeats] = useState<number>(4);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,17 +48,17 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
         : e instanceof Error
           ? e.message
           : String(e);
-    setStatus({ text, error: true });
+    setStatus({ text: t(text), error: true });
   };
 
   const save = () => {
     if (!take) return;
-    const label = name.trim() || takes.nextName();
+    const label = name.trim() || takes.nextName(t('Take'));
     try {
       takes.save(take, label);
       refresh();
-      setName(takes.nextName());
-      setStatus({ text: `Saved “${label}”.` });
+      setName(takes.nextName(t('Take')));
+      setStatus({ text: pt ? `Gravação “${label}” salva.` : `Saved “${label}”.` });
     } catch (err) {
       fail(err);
     }
@@ -65,10 +67,10 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
   const exportWav = async (source: Take, label: string) => {
     if (busy) return;
     setBusy(true);
-    setStatus({ text: 'Rendering audio…' });
+    setStatus({ text: t('Rendering audio…') });
     try {
       downloadBlob(await takeToWav(services, source, repeats), label, 'wav');
-      setStatus({ text: `Exported “${label}” as WAV.` });
+      setStatus({ text: pt ? `Gravação “${label}” exportada em WAV.` : `Exported “${label}” as WAV.` });
     } catch (err) {
       fail(err);
     } finally {
@@ -78,13 +80,17 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
 
   const load = (entry: SavedTake) => {
     looper.load(entry.take);
-    setStatus({ text: `Loaded “${entry.name}”. Press Play to hear it.` });
+    setStatus({
+      text: pt
+        ? `Gravação “${entry.name}” carregada. Clique em Tocar para ouvir.`
+        : `Loaded “${entry.name}”. Press Play to hear it.`,
+    });
   };
 
   const remove = (entry: SavedTake) => {
     takes.remove(entry.id);
     refresh();
-    setStatus({ text: `Deleted “${entry.name}”.` });
+    setStatus({ text: pt ? `Gravação “${entry.name}” excluída.` : `Deleted “${entry.name}”.` });
   };
 
   const importFile = async (file: File) => {
@@ -92,7 +98,7 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
       const parsed = await readTakeFile(file);
       takes.save(parsed.take, parsed.name);
       refresh();
-      setStatus({ text: `Imported “${parsed.name}”.` });
+      setStatus({ text: pt ? `Gravação “${parsed.name}” importada.` : `Imported “${parsed.name}”.` });
     } catch (err) {
       fail(err);
     }
@@ -118,17 +124,17 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="takes-body">
         <header className="takes-header">
-          <h2 id={titleId}>Takes</h2>
-          <button type="button" className="takes-close" aria-label="Close" onClick={onClose}>
+          <h2 id={titleId}>{t('Takes')}</h2>
+          <button type="button" className="takes-close" aria-label={t('Close')} onClick={onClose}>
             ×
           </button>
         </header>
 
-        <section className="takes-section" aria-label="Current loop">
-          <h3>Current loop</h3>
+        <section className="takes-section" aria-label={t('Current loop')}>
+          <h3>{t('Current loop')}</h3>
           {take && !recordingNow ? (
             <>
-              <p className="takes-meta">{describeTake(take, settings.tempo)}</p>
+              <p className="takes-meta">{describeTake(take, settings.tempo, t)}</p>
               <form
                 className="takes-row"
                 onSubmit={(e) => {
@@ -137,7 +143,7 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
                 }}
               >
                 <label htmlFor={nameId} className="visually-hidden">
-                  Name
+                  {t('Name')}
                 </label>
                 <input
                   id={nameId}
@@ -150,11 +156,11 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
                   }}
                 />
                 <button type="submit" className="transport-button">
-                  Save
+                  {t('Save')}
                 </button>
               </form>
               <div className="takes-row">
-                <label htmlFor={repeatsId}>Export</label>
+                <label htmlFor={repeatsId}>{t('Export')}</label>
                 <select
                   id={repeatsId}
                   value={repeats}
@@ -164,7 +170,7 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
                 >
                   {REPEATS.map((n) => (
                     <option key={n} value={n}>
-                      {n === 1 ? 'once' : `${n} times`}
+                      {n === 1 ? t('once') : `${n} ${t('times')}`}
                     </option>
                   ))}
                 </select>
@@ -185,35 +191,38 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
                     downloadBlob(takeToJsonBlob(take, name.trim() || 'loop'), name.trim() || 'loop', 'json');
                   }}
                 >
-                  Take file
+                  {t('Take file')}
                 </button>
               </div>
-              {!fits && <p className="takes-meta">Too long to export that many times: choose fewer.</p>}
+              {!fits && (
+                <p className="takes-meta">{t('Too long to export that many times: choose fewer.')}</p>
+              )}
             </>
           ) : (
             <>
               {!recordingNow && workingLost && (
                 <p className="takes-meta takes-unreadable">
-                  The loop from your last visit could not be read, so it was not restored. It is replaced when
-                  you record a new loop.
+                  {pt
+                    ? 'Não foi possível restaurar o último loop. Ele será substituído quando você gravar um novo.'
+                    : 'The loop from your last visit could not be read, so it was not restored. It is replaced when you record a new loop.'}
                 </p>
               )}
               <p className="takes-meta">
                 {recordingNow
-                  ? 'Finish recording to save the loop.'
-                  : 'Record a loop with Rec to save it here.'}
+                  ? t('Finish recording to save the loop.')
+                  : t('Record a loop with Rec to save it here.')}
               </p>
             </>
           )}
         </section>
 
-        <section className="takes-section" aria-label="Saved takes">
-          <h3>Saved</h3>
+        <section className="takes-section" aria-label={t('Saved takes')}>
+          <h3>{t('Saved')}</h3>
           {library.unreadable !== 0 && (
-            <p className="takes-meta takes-unreadable">{unreadableNotice(library.unreadable)}</p>
+            <p className="takes-meta takes-unreadable">{unreadableNotice(library.unreadable, pt)}</p>
           )}
           {saved.length === 0 ? (
-            library.unreadable === 0 && <p className="takes-meta">No saved takes yet.</p>
+            library.unreadable === 0 && <p className="takes-meta">{t('No saved takes yet.')}</p>
           ) : (
             <ul className="takes-list">
               {saved.map((entry) => (
@@ -221,33 +230,37 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
                   <div className="takes-entry">
                     <span className="takes-name">{entry.name}</span>
                     <span className="takes-meta">
-                      {describeTake(entry.take, entry.take.rhythm?.tempo ?? settings.tempo)} ·{' '}
-                      {formatDate(entry.savedAt)}
+                      {describeTake(entry.take, entry.take.rhythm?.tempo ?? settings.tempo, t)} ·{' '}
+                      {formatDate(entry.savedAt, language)}
                     </span>
                   </div>
                   <div className="takes-actions">
                     <button
                       type="button"
                       className="transport-button"
-                      aria-label={`Load ${entry.name}`}
+                      aria-label={`${t('Load')} ${entry.name}`}
                       onClick={() => {
                         load(entry);
                       }}
                     >
-                      Load
+                      {t('Load')}
                     </button>
                     <button
                       type="button"
                       className="transport-button"
-                      aria-label={`Download ${entry.name} as a take file`}
+                      aria-label={
+                        pt
+                          ? `Baixar arquivo da gravação ${entry.name}`
+                          : `Download ${entry.name} as a take file`
+                      }
                       onClick={() => {
                         downloadBlob(takeToJsonBlob(entry.take, entry.name), entry.name, 'json');
                       }}
                     >
-                      File
+                      {t('File')}
                     </button>
                     <DeleteButton
-                      label={`Delete ${entry.name}`}
+                      label={`${t('Delete')} ${entry.name}`}
                       onDelete={() => {
                         remove(entry);
                       }}
@@ -265,7 +278,7 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
                 fileInput.current?.click();
               }}
             >
-              Import take file…
+              {t('Import take file…')}
             </button>
             <input
               ref={fileInput}
@@ -291,6 +304,7 @@ export function TakesDialog({ onClose }: { onClose: () => void }) {
 
 /** Delete asks once more before it deletes. */
 function DeleteButton({ label, onDelete }: { label: string; onDelete: () => void }) {
+  const { t } = useLanguage();
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     if (!confirm) return;
@@ -306,19 +320,26 @@ function DeleteButton({ label, onDelete }: { label: string; onDelete: () => void
       type="button"
       className="transport-button"
       data-confirm={confirm || undefined}
-      aria-label={confirm ? `Confirm: ${label}` : label}
+      aria-label={confirm ? `${t('Confirm')}: ${label}` : label}
       onClick={() => {
         if (confirm) onDelete();
         else setConfirm(true);
       }}
     >
-      {confirm ? 'Sure?' : 'Delete'}
+      {t(confirm ? 'Sure?' : 'Delete')}
     </button>
   );
 }
 
 /** Says that saved takes could not be read, and that they are still there. */
-function unreadableNotice(unreadable: number | 'all'): string {
+function unreadableNotice(unreadable: number | 'all', pt: boolean): string {
+  if (pt) {
+    if (unreadable === 'all')
+      return 'Não foi possível ler a lista de gravações. A lista está danificada e foi mantida neste navegador.';
+    return unreadable === 1
+      ? 'Não foi possível ler uma gravação. Ela pode estar danificada ou ter sido feita em uma versão mais recente do aplicativo. Ela continua salva neste navegador.'
+      : `Não foi possível ler ${unreadable} gravações. Elas podem estar danificadas ou ter sido feitas em uma versão mais recente do aplicativo. Elas continuam salvas neste navegador.`;
+  }
   if (unreadable === 'all') {
     return 'The saved takes in this browser could not be read: the list is damaged. It is kept, not deleted.';
   }
@@ -327,9 +348,9 @@ function unreadableNotice(unreadable: number | 'all'): string {
     : `${unreadable} saved takes could not be read. They may be damaged, or from a newer version of the app. They are kept in this browser, not deleted.`;
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, language: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? ''
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    : date.toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
 }

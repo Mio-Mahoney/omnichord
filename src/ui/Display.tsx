@@ -1,3 +1,4 @@
+import { useLanguage } from './language';
 import { RHYTHMS } from '../audio/rhythm';
 import { USUAL_SPELLING, soundingName, toSoundingChord, type Spelling } from '../library/chart';
 import { formatTranspose } from '../music/theory';
@@ -19,6 +20,7 @@ const LOOP_LABEL: Readonly<Record<LoopPhase, string>> = {
  */
 export function Display({ spelling = USUAL_SPELLING }: { spelling?: Spelling }) {
   const state = useInstrumentState();
+  const { t } = useLanguage();
   const status = useLoadStatus();
   const { phase } = useLooperState();
   const { settings } = state;
@@ -34,7 +36,7 @@ export function Display({ spelling = USUAL_SPELLING }: { spelling?: Spelling }) 
       <div className="display-info">
         <div className="display-line">
           <span data-on={settings.memory || undefined}>MEM</span>
-          <span data-on={settings.transpose !== 0 || undefined} title="Transpose">
+          <span data-on={settings.transpose !== 0 || undefined} title={t('Transpose')}>
             TR{formatTranspose(settings.transpose)}
           </span>
           <span
@@ -48,19 +50,21 @@ export function Display({ spelling = USUAL_SPELLING }: { spelling?: Spelling }) 
         </div>
         <div className="display-line">
           <span>
-            {rhythm?.name ?? ''} {settings.tempo}
+            {t(rhythm?.name ?? '')} {settings.tempo}
           </span>
           <span data-on={state.rhythmPlaying || undefined}>{state.rhythmPlaying ? '▶' : '■'}</span>
         </div>
       </div>
       {status.state === 'loading' && (
         <div className="display-loading">
-          Loading sounds {Math.round((status.loaded / status.total) * 100)}%
+          {t('Loading sounds')} {Math.round((status.loaded / status.total) * 100)}%
           <progress value={status.loaded} max={status.total} />
         </div>
       )}
       {status.state === 'error' && (
-        <div className="display-error">Could not load sounds: {status.message}</div>
+        <div className="display-error">
+          {t('Could not load sounds')}: {status.message}
+        </div>
       )}
     </div>
   );

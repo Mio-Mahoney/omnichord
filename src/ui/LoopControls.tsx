@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useLanguage, type Translate } from './language';
 import { createPortal } from 'react-dom';
 import type { LoopProgress, LooperState } from '../loop/Looper';
 import type { Take } from '../loop/take';
@@ -10,6 +11,7 @@ const CLEAR_CONFIRM_MS = 3000;
 /** Keep the looper under the chord buttons so it stays visible when the controls scroll. */
 export function LoopControls() {
   const { looper } = useServices();
+  const { t } = useLanguage();
   const state = useLooperState();
   const { phase } = state;
   const [confirmClear, setConfirmClear] = useState(false);
@@ -42,7 +44,7 @@ export function LoopControls() {
           className="transport-button loop-rec"
           aria-pressed={phase === 'armed' || recording}
           aria-keyshortcuts="Enter"
-          title={recTitle(state)}
+          title={t(recTitle(state))}
           onClick={() => {
             looper.rec();
           }}
@@ -53,7 +55,7 @@ export function LoopControls() {
             data-blink={phase === 'armed' || undefined}
             aria-hidden="true"
           />
-          {firstPass ? 'Rec' : 'Dub'}
+          {t(firstPass ? 'Rec' : 'Dub')}
         </button>
         <button
           type="button"
@@ -64,25 +66,25 @@ export function LoopControls() {
           }}
         >
           <span className="led led-green" data-on={sounding || undefined} aria-hidden="true" />
-          {running ? 'Stop' : 'Play'}
+          {t(running ? 'Stop' : 'Play')}
         </button>
         <button
           type="button"
           className="transport-button"
           disabled={!state.canUndo}
-          title="Remove the last overdub"
+          title={t('Remove the last overdub')}
           onClick={() => {
             looper.undo();
           }}
         >
-          Undo
+          {t('Undo')}
         </button>
         <button
           type="button"
           className="transport-button"
           data-confirm={confirmClear || undefined}
           disabled={phase === 'empty'}
-          title="Remove the loop"
+          title={t('Remove the loop')}
           onClick={() => {
             if (confirmClear) {
               setConfirmClear(false);
@@ -92,20 +94,22 @@ export function LoopControls() {
             }
           }}
         >
-          {confirmClear ? 'Sure?' : 'Clear'}
+          {t(confirmClear ? 'Sure?' : 'Clear')}
         </button>
       </div>
-      <LoopProgressBar state={state} />
-      <button
-        type="button"
-        className="transport-button loop-takes"
-        aria-haspopup="dialog"
-        onClick={() => {
-          setTakesOpen(true);
-        }}
-      >
-        Takes…
-      </button>
+      <div className="loop-status">
+        <LoopProgressBar state={state} />
+        <button
+          type="button"
+          className="transport-button loop-takes"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setTakesOpen(true);
+          }}
+        >
+          {t('Takes…')}
+        </button>
+      </div>
       {takesOpen &&
         // Outside the instrument, so it takes none of its styles (no text selection, group headings).
         createPortal(
@@ -138,6 +142,7 @@ function recTitle({ phase }: LooperState): string {
 /** The bar under the loop buttons: where the loop is, redrawn every frame while it runs. */
 function LoopProgressBar({ state }: { state: LooperState }) {
   const { looper } = useServices();
+  const { t } = useLanguage();
   const { settings } = useInstrumentState();
   const fill = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLSpanElement>(null);
@@ -149,7 +154,7 @@ function LoopProgressBar({ state }: { state: LooperState }) {
     const draw = () => {
       const progress = looper.progress();
       if (fill.current) fill.current.style.transform = `scaleX(${progress.fraction})`;
-      const text = progressText(progress, take, layers, tempo);
+      const text = progressText(progress, take, layers, tempo, t);
       if (label.current && label.current.textContent !== text) label.current.textContent = text;
     };
     draw();
@@ -161,7 +166,7 @@ function LoopProgressBar({ state }: { state: LooperState }) {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [looper, animated, take, layers, tempo]);
+  }, [looper, animated, take, layers, tempo, t]);
 
   return (
     <div className="loop-progress" data-phase={phase}>
@@ -171,27 +176,33 @@ function LoopProgressBar({ state }: { state: LooperState }) {
   );
 }
 
-function progressText(progress: LoopProgress, take: Take | null, layers: number, tempo: number): string {
+function progressText(
+  progress: LoopProgress,
+  take: Take | null,
+  layers: number,
+  tempo: number,
+  t: Translate,
+): string {
   const seconds = (quarters: number) => `${((quarters * 60) / tempo).toFixed(1)} s`;
-  const layerText = layers === 1 ? '1 layer' : `${layers} layers`;
+  const layerText = `${layers} ${t(layers === 1 ? 'layer' : 'layers')}`;
   switch (progress.phase) {
     case 'empty':
-      return 'Press Rec to record a loop';
+      return t('Press Rec to record a loop');
     case 'armed':
-      return progress.waitingFor === 'bar' ? 'Starts on the next bar…' : 'Starts when you play…';
+      return progress.waitingFor === 'bar' ? t('Starts on the next bar…') : t('Starts when you play…');
     case 'recording':
       return progress.bar !== null
-        ? `Recording bar ${progress.bar}`
-        : `Recording ${seconds(progress.recorded)}`;
+        ? `${t('Recording bar')} ${progress.bar}`
+        : `${t('Recording')} ${seconds(progress.recorded)}`;
     default:
       break;
   }
   if (!take) return '';
   const where =
     progress.bar !== null && progress.bars !== null
-      ? `Bar ${progress.bar} / ${progress.bars}`
+      ? `${t('Bar')} ${progress.bar} / ${progress.bars}`
       : progress.phase === 'stopped'
         ? seconds(take.length)
         : `${seconds(progress.fraction * take.length)} / ${seconds(take.length)}`;
-  return `${progress.phase === 'overdubbing' ? 'Dub · ' : ''}${where} · ${layerText}`;
+  return `${progress.phase === 'overdubbing' ? `${t('Dub')} · ` : ''}${where} · ${layerText}`;
 }

@@ -1,6 +1,7 @@
 // The open piece drawn on the real instrument: marks on the chord buttons and chord tones on the
 // strumplate. Built here from the practice state so ChordButtons and Strumplate only draw it.
 
+import { useLanguage } from './language';
 import { useMemo } from 'react';
 import {
   soundingEquals,
@@ -47,6 +48,7 @@ export function useOverlay(
 ): { buttons: Overlay | null; plate: PlateGuide | null } {
   const { harpChord, settings } = useInstrumentState();
   const { transpose } = settings;
+  const { t } = useLanguage();
   const piece = practice?.piece;
   const steps = practice?.steps;
   const active = practice?.inTune === true;
@@ -89,7 +91,7 @@ export function useOverlay(
     role,
     mode,
     preview: (previewButtons ?? ahead) !== null,
-    description: `${(previewButtons ?? ahead) ? 'Showing' : 'Plays'} ${soundingName(sounding, piece.spelling)} (${numeral}): ${names}`,
+    description: `${t((previewButtons ?? ahead) ? 'Showing' : 'Plays')} ${soundingName(sounding, piece.spelling)} (${numeral}): ${names}`,
   };
   return { buttons, plate };
 }
