@@ -39,7 +39,9 @@ for (const size of WINDOWS) {
 }
 
 test('Portuguese loop controls keep Gravações beside the readout when wrapping', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('online-omnichord:language:v1', 'pt-BR'));
+  await page.addInitScript(() => {
+    localStorage.setItem('online-omnichord:language:v1', 'pt-BR');
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await openInstrument(page);
   const takes = page.getByRole('button', { name: 'Gravações…', exact: true });
