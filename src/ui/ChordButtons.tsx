@@ -12,6 +12,7 @@ import {
   type Chord,
   type ChordButton,
 } from '../music/theory';
+import { ChordFrame } from './ChordFrame';
 import { useInstrumentState, useServices } from './context';
 import { roleLabel } from './explain';
 import type { Overlay } from './overlay';
@@ -71,6 +72,7 @@ export function ChordButtons({
           Chords follow the loop
         </p>
       )}
+      <ChordFrame />
       <div className="chord-roots" aria-hidden="true">
         {ROOTS.map((root) => (
           <span key={root}>{columnName(root, transpose, spelling)}</span>

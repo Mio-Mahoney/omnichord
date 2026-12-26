@@ -1,6 +1,7 @@
 /* Original look inspired by 80s chord-harp instruments: ivory case, amber display, smoked strumplate. */
 
 :root {
+  --trim: #2b3f73;
   --backdrop-hue: 40;
   --backdrop: hsl(var(--backdrop-hue) 70% 88%);
   --case: #ece5d6;
@@ -433,6 +434,7 @@ html:lang(pt) .slider {
 
 .chord-buttons {
   --stagger: 2.4%;
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -440,13 +442,20 @@ html:lang(pt) .slider {
   gap: 4%;
   min-height: 0;
   padding: 2% 3% 3%;
-  border-radius: 12px;
-  background: var(--panel-inset);
   touch-action: none;
 }
 
-.chord-buttons[data-locked] {
-  position: relative;
+.chord-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--trim);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .chord-buttons[data-locked] .chord-button {
@@ -482,6 +491,11 @@ html:lang(pt) .slider {
   align-items: center;
 }
 
+.chord-roots {
+  padding-right: calc(2 * var(--stagger));
+  transform: translateX(var(--root-shift, 0px));
+}
+
 .chord-roots::before {
   content: '';
 }
@@ -490,7 +504,7 @@ html:lang(pt) .slider {
   text-align: center;
   font-weight: 800;
   font-size: 0.95rem;
-  color: #4a4136;
+  color: var(--trim);
 }
 
 .chord-row {
@@ -505,16 +519,17 @@ html:lang(pt) .slider {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: var(--trim);
 }
 
 .chord-button {
   position: relative;
+  transform: skewX(var(--chord-angle, 0rad));
   height: 100%;
   min-height: 34px;
   padding: 0;
   border: 1px solid var(--key-edge);
-  border-radius: 9px;
+  border-radius: 6px;
   background: linear-gradient(#fffdf8, var(--key));
   box-shadow:
     0 4px 0 var(--key-edge),
@@ -525,6 +540,11 @@ html:lang(pt) .slider {
     transform 40ms,
     box-shadow 40ms,
     background 90ms;
+}
+
+.chord-button-key,
+.chord-button-face {
+  transform: skewX(calc(-1 * var(--chord-angle, 0rad)));
 }
 
 .chord-button-key {
@@ -548,7 +568,8 @@ html:lang(pt) .slider {
 }
 
 .chord-button[data-held] {
-  transform: translateY(3px);
+  border-color: var(--trim);
+  transform: skewX(var(--chord-angle, 0rad)) translateY(3px);
   background: linear-gradient(#ffd27a, var(--accent));
   box-shadow:
     0 1px 0 var(--accent-strong),
