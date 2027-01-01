@@ -232,6 +232,33 @@ describe('rhythm and stop', () => {
     expect(instrument.getState().rhythmPlaying).toBe(true);
   });
 
+  it('sync start tells listeners about the button and its chord in one update', () => {
+    const { instrument } = setup({ syncStart: true });
+    const seen: unknown[] = [];
+    instrument.subscribe(() => {
+      const { heldButtons, soundingChord, rhythmPlaying } = instrument.getState();
+      seen.push({ held: heldButtons.size, chord: soundingChord?.root, rhythmPlaying });
+    });
+    instrument.pressChordButton(cMaj, 'k:r');
+    expect(seen).toEqual([{ held: 1, chord: 'C', rhythmPlaying: true }]);
+  });
+
+  it('buttons held through stop stay silent until pressed again', () => {
+    const { engine, instrument } = setup();
+    instrument.pressChordButton(cMaj, 'k:r');
+    instrument.pressChordButton(g7, 'k:b');
+    instrument.stop();
+    instrument.releaseChordButton(g7, 'k:b');
+    vi.advanceTimersByTime(RELEASE_GRACE_MS + 1);
+    expect(engine.chord).toBeNull();
+    // A new press plays by itself, without the button held since before.
+    instrument.pressChordButton(c7, 'k:v');
+    expect(engine.chord).toEqual({ root: 'C', quality: 'seventh' });
+    instrument.releaseChordButton(cMaj, 'k:r');
+    instrument.pressChordButton(cMaj, 'k:r');
+    expect(engine.chord).toEqual({ root: 'C', quality: 'major7' });
+  });
+
   it('stop silences chord, harp and rhythm but keeps the harp chord', () => {
     const { engine, instrument } = setup();
     instrument.pressChordButton(g7, 'k');

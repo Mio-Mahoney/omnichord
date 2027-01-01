@@ -53,6 +53,14 @@ test('playing the highlighted chords steps through a progression and loops', asy
   await expect(page.locator('.practice-count')).toHaveText('1 / 4');
 });
 
+test('the chord that starts the rhythm with Sync start on moves the guide on', async ({ page }) => {
+  await openLibrary(page, '#/learn/progressions/pop');
+  await page.getByRole('button', { name: 'Sync start' }).click();
+  await expect(next(page)).toHaveText('C');
+  await page.keyboard.press('KeyR');
+  await expect(next(page)).toHaveText('G');
+});
+
 test('a 7th chord made of two buttons counts once both are held', async ({ page }) => {
   await openLibrary(page, '#/learn/progressions/ii-v-i');
   await expect(next(page)).toHaveText('Dm7');
