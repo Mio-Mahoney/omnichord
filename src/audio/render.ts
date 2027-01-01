@@ -39,11 +39,52 @@ export interface RenderOptions extends MixSettings {
 /** Time left after the last loop for notes to ring out. */
 const TAIL_SECONDS = 4;
 const FADE_SECONDS = 0.05;
+/** How far a render goes between rounds of scheduling (see playInWindows). */
+const WINDOW_SECONDS = 1;
 /** Longest render, to keep memory in check (mono float32: about 115 MB at 48 kHz). */
 export const MAX_RENDER_SECONDS = 600;
 
 export function renderSeconds(take: Take, repeats: number, tempo: number): number {
   return (take.length * repeats * 60) / tempo;
+}
+
+/**
+ * Plays `events` (sorted) while an offline context renders, a window at a time: the context has to
+ * process every sound that exists, started or not, so creating them all up front makes the time a
+ * render takes grow with the square of its length. Call it before `startRendering()`, and await the
+ * returned promises with the rendering: a failure in one would leave the context suspended.
+ */
+export function playInWindows(
+  ctx: Pick<OfflineAudioContext, 'resume'> & Partial<Pick<OfflineAudioContext, 'suspend'>>,
+  events: readonly TrackEvent[],
+  tempo: number,
+  seconds: number,
+): Promise<void>[] {
+  let next = 0;
+  const playUntil = (time: number) => {
+    for (let e = events[next]; e; e = events[++next]) {
+      const when = (e.at * 60) / tempo;
+      if (when >= time) return;
+      e.play(when, tempo);
+    }
+  };
+  // Firefox cannot suspend an offline context: everything is scheduled at once there.
+  if (!ctx.suspend) {
+    playUntil(Infinity);
+    return [];
+  }
+  // Each round schedules the window after the coming one, so no sound is ever late.
+  playUntil(2 * WINDOW_SECONDS);
+  const rounds: Promise<void>[] = [];
+  for (let t = WINDOW_SECONDS; t < seconds; t += WINDOW_SECONDS) {
+    rounds.push(
+      ctx.suspend(t).then(() => {
+        playUntil(t + 2 * WINDOW_SECONDS);
+        return ctx.resume();
+      }),
+    );
+  }
+  return rounds;
 }
 
 export async function renderTake(opts: RenderOptions): Promise<Float32Array> {
@@ -60,7 +101,6 @@ export async function renderTake(opts: RenderOptions): Promise<Float32Array> {
   graph.setHarpVoice(opts.harpVoice);
   graph.setTranspose(opts.transpose, 0);
 
-  const timeAt = (q: number) => (q * 60) / tempo;
   const events: TrackEvent[] = [];
   if (opts.rhythm) {
     const { index, accompaniment } = opts.rhythm;
@@ -94,10 +134,16 @@ export async function renderTake(opts: RenderOptions): Promise<Float32Array> {
       }),
   });
   events.sort((a, b) => a.at - b.at || a.order - b.order);
-  for (const e of events) e.play(timeAt(e.at), tempo);
-  graph.setChord(null, seconds);
-
-  const rendered = await ctx.startRendering();
+  // The chord ends with the last time round.
+  events.push({
+    at: quarters,
+    order: 0,
+    play: (when) => {
+      graph.setChord(null, when);
+    },
+  });
+  const rounds = playInWindows(ctx, events, tempo, seconds);
+  const [rendered] = await Promise.all([ctx.startRendering(), ...rounds]);
   const samples = rendered.getChannelData(0);
   // Keep the ring-out up to where it falls silent, then a short fade.
   const end = Math.max(Math.ceil(seconds * sampleRate), Math.min(samples.length, audibleEnd(samples) + 1));

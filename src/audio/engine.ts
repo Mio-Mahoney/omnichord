@@ -31,6 +31,7 @@ export class WebAudioEngine implements SoundEngine {
   readonly transport: Transport;
   private readonly clock: () => number;
   private bank: SampleBank | null = null;
+  private sampleUrl: string | null = null;
   private status: LoadStatus = { state: 'loading', loaded: 0, total: 1 };
   private readonly statusListeners = new Set<(status: LoadStatus) => void>();
 
@@ -86,6 +87,7 @@ export class WebAudioEngine implements SoundEngine {
   // ---- Loading and unlocking --------------------------------------------------------------------
 
   async load(baseUrl: string): Promise<void> {
+    this.sampleUrl = baseUrl;
     try {
       this.bank = await loadSamples(this.ctx, baseUrl, (loaded, total) => {
         this.setStatus({ state: 'loading', loaded, total });
@@ -97,6 +99,11 @@ export class WebAudioEngine implements SoundEngine {
     } catch (error) {
       this.setStatus({ state: 'error', message: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  /** Loads the samples again after a failure. */
+  retryLoad(): void {
+    if (this.status.state === 'error' && this.sampleUrl !== null) void this.load(this.sampleUrl);
   }
 
   /** Must be called from a user gesture (key press, tap): browsers keep audio locked until then. */

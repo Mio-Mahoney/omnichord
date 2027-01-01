@@ -3,7 +3,7 @@ import { RHYTHMS } from '../audio/rhythm';
 import { USUAL_SPELLING, soundingName, toSoundingChord, type Spelling } from '../library/chart';
 import { formatTranspose } from '../music/theory';
 import type { LoopPhase } from '../loop/Looper';
-import { useInstrumentState, useLoadStatus, useLooperState } from './context';
+import { useInstrumentState, useLoadStatus, useLooperState, useServices } from './context';
 
 const LOOP_LABEL: Readonly<Record<LoopPhase, string>> = {
   empty: 'LOOP',
@@ -19,6 +19,7 @@ const LOOP_LABEL: Readonly<Record<LoopPhase, string>> = {
  * chord as the piece open in the library does.
  */
 export function Display({ spelling = USUAL_SPELLING }: { spelling?: Spelling }) {
+  const { engine } = useServices();
   const state = useInstrumentState();
   const { t } = useLanguage();
   const status = useLoadStatus();
@@ -63,7 +64,17 @@ export function Display({ spelling = USUAL_SPELLING }: { spelling?: Spelling }) 
       )}
       {status.state === 'error' && (
         <div className="display-error">
-          {t('Could not load sounds')}: {status.message}
+          <span>
+            {t('Could not load sounds')}: {status.message}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              engine.retryLoad();
+            }}
+          >
+            {t('Try again')}
+          </button>
         </div>
       )}
     </div>

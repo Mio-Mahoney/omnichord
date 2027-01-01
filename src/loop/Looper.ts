@@ -559,6 +559,7 @@ export class Looper {
         out.push({
           at,
           order: 0,
+          holds: true,
           play: (when) => {
             this.engine.scheduleChord(chord, when);
             this.atTime(when, () => this.host?.followLoopChord(chord));

@@ -478,6 +478,17 @@ html:lang(pt) .slider {
   color: #ff6b5a;
 }
 
+.display-error button {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .chord-buttons {
   --stagger: 2.4%;
   position: relative;

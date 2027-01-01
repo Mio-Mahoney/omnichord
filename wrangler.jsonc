@@ -11,4 +11,7 @@
     // single-page-app fallback is needed.
     "not_found_handling": "none",
   },
+  // Cloudflare builds other branches with `npx wrangler preview`, which refuses to run without this
+  // block. It is empty because a preview needs no settings of its own.
+  "previews": {},
 }

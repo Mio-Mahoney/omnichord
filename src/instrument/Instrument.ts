@@ -140,6 +140,8 @@ export class Instrument {
   private readonly pointerZones = new Map<string, number>();
   private plucks: number[] = new Array<number>(STRUM_ZONES).fill(0);
   private pressCounter = 0;
+  /** The last press before Stop: buttons held since then no longer count towards the chord. */
+  private stoppedAt = 0;
   private pendingRelease: unknown = null;
 
   private soundingChord: Chord | null = null;
@@ -190,7 +192,8 @@ export class Instrument {
     // Sync start: the rhythm starts with this chord. It starts first, so a looper waiting to record
     // starts on the rhythm's first beat, with this chord.
     if (this.settings.syncStart && !this.rhythmPlaying && resolveChord(this.heldInOrder()))
-      this.setRhythmPlaying(true);
+      this.applyRhythmPlaying(true);
+    // One update for listeners, with the button and its chord together.
     this.updateChord();
     this.emit();
   }
@@ -276,12 +279,16 @@ export class Instrument {
     this.emit();
   }
 
-  /** The Stop button: silences chord, strumplate and rhythm. The harp keeps its chord. */
+  /**
+   * The Stop button: silences chord, strumplate and rhythm. The harp keeps its chord. Chord buttons
+   * still held stay silent until they are pressed again.
+   */
   stop(): void {
     this.cancelPendingRelease();
+    this.stoppedAt = this.pressCounter;
     this.setSoundingChord(null);
     this.engine.silenceHarp();
-    this.setRhythmPlaying(false);
+    this.applyRhythmPlaying(false);
     this.emit();
   }
 
@@ -355,13 +362,11 @@ export class Instrument {
 
   toggleRhythm(): void {
     this.setRhythmPlaying(!this.rhythmPlaying);
-    this.emit();
   }
 
   setRhythmPlaying(playing: boolean): void {
     if (this.rhythmPlaying === playing) return;
-    this.rhythmPlaying = playing;
-    this.engine.setRhythmPlaying(playing);
+    this.applyRhythmPlaying(playing);
     this.emit();
   }
 
@@ -435,7 +440,17 @@ export class Instrument {
   }
 
   private heldInOrder(): ChordButton[] {
-    return [...this.buttons.values()].sort((a, b) => a.order - b.order).map((h) => h.button);
+    return [...this.buttons.values()]
+      .filter((h) => h.order > this.stoppedAt)
+      .sort((a, b) => a.order - b.order)
+      .map((h) => h.button);
+  }
+
+  /** Starts or stops the rhythm without telling listeners, for changes that come with others. */
+  private applyRhythmPlaying(playing: boolean): void {
+    if (this.rhythmPlaying === playing) return;
+    this.rhythmPlaying = playing;
+    this.engine.setRhythmPlaying(playing);
   }
 
   private updateChord(): void {
