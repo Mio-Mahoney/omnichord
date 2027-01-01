@@ -1,6 +1,6 @@
 {
   "name": "online-omnichord",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "description": "A browser omnichord: chords, strumplate harp and rhythm section, playable offline.",
