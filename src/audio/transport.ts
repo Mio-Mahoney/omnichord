@@ -16,6 +16,11 @@ export interface TrackEvent {
    * accompaniment at the same position (2) already plays the new chord.
    */
   readonly order: number;
+  /**
+   * A change that holds until the next one (a chord), unlike a sound that is over. When its turn comes
+   * too late, it still has to take effect. Only one track may send these.
+   */
+  readonly holds?: boolean;
   readonly play: (when: number, bpm: number) => void;
 }
 
@@ -45,7 +50,10 @@ export interface TransportOptions {
   readonly interval?: Interval;
 }
 
-/** Events this late when their turn comes (e.g. after a throttled background tab) are skipped. */
+/**
+ * Events this late when their turn comes (e.g. after a throttled background tab) are skipped, except
+ * that the last change that `holds` is applied at once.
+ */
 const STALE_SECONDS = 0.05;
 /** A starting transport places quarter 0 this far ahead, so the first events are not late. */
 export const START_DELAY_SECONDS = 0.03;
@@ -196,10 +204,19 @@ export class Transport {
     events.sort((a, b) => a.at - b.at || a.order - b.order);
     const now = this.opts.now();
     const bpm = this.tempo;
+    let missed: TrackEvent | null = null;
     for (const event of events) {
       const when = this.timeAt(event.at);
-      if (when >= now - STALE_SECONDS) event.play(Math.max(when, now), bpm);
+      if (when >= now - STALE_SECONDS) {
+        // First, so what follows is played with the change in effect.
+        missed?.play(now, bpm);
+        missed = null;
+        event.play(Math.max(when, now), bpm);
+      } else if (event.holds) {
+        missed = event;
+      }
     }
+    missed?.play(now, bpm);
   }
 
   private stop(): void {

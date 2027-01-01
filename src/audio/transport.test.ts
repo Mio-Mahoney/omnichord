@@ -33,11 +33,17 @@ function setup() {
     rhythm.start(index, transport.nextBarLine(transport.earliestStart()));
     transport.add(rhythm);
   };
+  /** Time passes without a tick, as when the page freezes. */
+  const stall = (seconds: number) => {
+    now += seconds;
+    transport.tick();
+  };
   return {
     transport,
     rhythm,
     played,
     run,
+    stall,
     startRhythm,
     time: () => now,
     setPatterns: (p: Pattern[]) => {
@@ -47,7 +53,10 @@ function setup() {
 }
 
 /** A track with fixed events, for testing the transport itself. */
-function fixedTrack(events: { at: number; order: number; log: string }[], log: string[]): Track {
+function fixedTrack(
+  events: { at: number; order: number; log: string; holds?: boolean }[],
+  log: string[],
+): Track {
   return {
     collect(from, to, out: TrackEvent[]) {
       for (const e of events)
@@ -55,6 +64,7 @@ function fixedTrack(events: { at: number; order: number; log: string }[], log: s
           out.push({
             at: e.at,
             order: e.order,
+            holds: e.holds ?? false,
             play: () => {
               log.push(e.log);
             },
@@ -194,6 +204,36 @@ describe('Transport and RhythmTrack', () => {
     );
     run(1.5);
     expect(log).toEqual(['early', 'chord', 'stab']);
+  });
+
+  it('skips late sounds but applies the last late change that holds, before what follows', () => {
+    const { transport, run, stall } = setup();
+    const log: string[] = [];
+    transport.setTempo(60);
+    transport.add(
+      fixedTrack(
+        [
+          { at: 1, order: 0, log: 'chord 1', holds: true },
+          { at: 1, order: 1, log: 'note' },
+          { at: 1.5, order: 0, log: 'chord 2', holds: true },
+          { at: 2, order: 1, log: 'next note' },
+        ],
+        log,
+      ),
+    );
+    run(0.5);
+    stall(1.5);
+    expect(log).toEqual(['chord 2', 'next note']);
+  });
+
+  it('applies a late change that holds even when nothing follows it', () => {
+    const { transport, run, stall } = setup();
+    const log: string[] = [];
+    transport.setTempo(60);
+    transport.add(fixedTrack([{ at: 1, order: 0, log: 'chord', holds: true }], log));
+    run(0.5);
+    stall(1.5);
+    expect(log).toEqual(['chord']);
   });
 
   it('dispatches a track added mid-window right away, up to what is already scheduled', () => {
