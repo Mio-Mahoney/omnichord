@@ -40,6 +40,7 @@ const labels = new Map<string, string>([
   ['Latin', 'Latino'],
   ['Loading sounds', 'Carregando sons'],
   ['Could not load sounds', 'Erro ao carregar os sons'],
+  ['Try again', 'Tentar de novo'],
   ['Chord buttons', 'Botões de acordes'],
   ['Chords follow the loop', 'Os acordes seguem o loop'],
   ['Major', 'Maior'],

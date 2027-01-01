@@ -33,14 +33,18 @@ export async function loadSamples(
   const harpEntries = Object.entries(manifest.harp).map(([midi, e]) => [Number(midi), e] as const);
   const total = 1 + chordEntries.length + harpEntries.length + RHYTHMS.length;
   let loaded = 0;
+  // One failure ends the whole load: downloads under way are dropped and report no more progress.
+  const abort = new AbortController();
+  const { signal } = abort;
   const tick = () => {
+    if (signal.aborted) return;
     loaded++;
     onProgress(loaded, total);
   };
   onProgress(0, total);
 
   const decode = async (file: string): Promise<AudioBuffer> => {
-    const response = await fetch(new URL(file, baseUrl));
+    const response = await fetch(new URL(file, baseUrl), { signal });
     if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
     return ctx.decodeAudioData(await response.arrayBuffer());
   };
@@ -82,14 +86,23 @@ export async function loadSamples(
       tick();
     }),
   ];
-  await runPool(jobs, CONCURRENCY);
+  try {
+    await runPool(jobs, CONCURRENCY, signal);
+  } catch (error) {
+    abort.abort();
+    throw error;
+  }
   return { chords, harp, rhythms, decoderDelay: delay };
 }
 
-async function runPool(jobs: readonly (() => Promise<void>)[], concurrency: number): Promise<void> {
+async function runPool(
+  jobs: readonly (() => Promise<void>)[],
+  concurrency: number,
+  signal: AbortSignal,
+): Promise<void> {
   let next = 0;
   const worker = async () => {
-    while (next < jobs.length) {
+    while (next < jobs.length && !signal.aborted) {
       const job = jobs[next++];
       if (job) await job();
     }
