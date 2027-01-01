@@ -2,6 +2,9 @@
 # packaged app, and keeps the installers as downloadable artifacts of the run (Actions > this
 # run > Artifacts). Locally, `npm run desktop` does the same for the computer it runs on.
 #
+# Pushing a version tag (v2.0.0) also publishes a GitHub Release with both installers, once both
+# have built and passed their tests. The tag must match the version in package.json.
+#
 # macOS minutes count ten times against the account's Actions allowance on a private repository,
 # so this runs on demand, on version tags, and on pull requests that change the build itself,
 # not on every push.
@@ -24,7 +27,8 @@ permissions:
 
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  # Never stop a tag's run partway through publishing its release.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   build:
@@ -55,6 +59,18 @@ jobs:
             package-lock.json
             desktop/package-lock.json
 
+      # The installers take their version from package.json, so a tag that disagrees with it
+      # would publish a release holding another version.
+      - name: Check the tag matches the app version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json."
+            exit 1
+          fi
+
       - name: Build and test the desktop app
         run: npm run desktop -- --test ${{ matrix.args }}
 
@@ -64,3 +80,33 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: installers
+          merge-multiple: true
+
+      # A re-run of this job finds the release already there and replaces its files.
+      - name: Create the GitHub release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" installers/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" installers/* \
+              --verify-tag \
+              --title "Online Omnichord $GITHUB_REF_NAME" \
+              --generate-notes \
+              --notes "Download the .dmg for macOS (Apple silicon and Intel) or the .exe for Windows. The apps are not signed with a developer certificate. On macOS, allow the app with Open Anyway in System Settings > Privacy & Security. On Windows, choose More info > Run anyway."
+          fi

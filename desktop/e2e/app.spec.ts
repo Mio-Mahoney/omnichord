@@ -50,7 +50,8 @@ test('opens the instrument from inside the app and loads every sample', async ()
   expect(await page.title()).toBe('Online Omnichord');
   // The desktop app is local already, so it runs without a service worker or offline cache.
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
-  await expect(page.getByText('Works offline')).toHaveCount(0);
+  // The footer keeps the label's space to hold its height, so it is there but not shown.
+  await expect(page.getByText('Works offline')).toBeHidden();
 });
 
 test('plays chords and the strumplate', async () => {

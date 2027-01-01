@@ -160,8 +160,22 @@ npm run desktop -- --help             # all options
 macOS apps can only be built on a Mac, and building the Windows installer anywhere but Windows
 needs Wine. To get both without either, run the **Desktop app** workflow in GitHub Actions (Actions >
 Desktop app > Run workflow). It builds and tests a universal `.dmg` on a Mac and an `.exe` installer
-on Windows, and attaches them to the run as artifacts. It also runs on `v*` tags and on pull
-requests that change the desktop build.
+on Windows, and attaches them to the run as artifacts. It also runs on pull requests that change
+the desktop build.
+
+### Releasing
+
+Pushing a version tag runs the same workflow and, once both builds pass their tests, publishes a
+GitHub Release with the `.dmg` and the `.exe`. The tag must match the version in `package.json`.
+To release the next version from an up-to-date `master`:
+
+```bash
+npm version patch   # or minor, major: updates package.json, commits and tags
+git push --follow-tags
+```
+
+To release the version already in `package.json`, tag it: `git tag -a v2.0.0 -m v2.0.0`, then
+`git push origin v2.0.0`.
 
 `desktop/` has its own commands for working on the shell itself:
 
