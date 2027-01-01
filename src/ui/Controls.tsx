@@ -221,6 +221,8 @@ function Select<T extends string>({ label, options, names, value, onChange }: Se
         onChange={(e) => {
           const chosen = options.find((o) => o === e.currentTarget.value);
           if (chosen) onChange(chosen);
+          // Give the keys back to the instrument.
+          e.currentTarget.blur();
         }}
       >
         {options.map((o) => (

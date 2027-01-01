@@ -96,12 +96,19 @@ test('with Trackpad off, scrolling leaves vibrato and tone alone', async ({ page
 
 test('synthesized voices replace the recordings and are remembered', async ({ page }) => {
   await openInstrument(page);
-  await page.getByRole('region', { name: 'Chord', exact: true }).getByLabel('Voice').selectOption('Organ');
-  await page.getByRole('region', { name: 'Harp', exact: true }).getByLabel('Voice').selectOption('Bell');
+  for (const [part, voice] of [
+    ['Chord', 'Organ'],
+    ['Harp', 'Bell'],
+  ] as const) {
+    const menu = page.getByRole('region', { name: part, exact: true }).getByLabel('Voice');
+    await menu.focus(); // as a click on it does
+    await menu.selectOption(voice);
+  }
   await page.evaluate(() => {
     window.__audioLog.starts = [];
   });
-  await page.keyboard.press('KeyR'); // C major
+  // Choosing a voice gives the keys back: R plays C major instead of picking Reed from the menu.
+  await page.keyboard.press('KeyR');
   for (const k of ['Digit1', 'Digit2']) await page.keyboard.press(k);
   await expect.poll(() => padChords(page)).toEqual(['C']);
   expect(await harpNotes(page)).toEqual([55, 60]);
