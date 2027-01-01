@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // the UI offers a new version; it never replaces one being played
       injectRegister: false, // registered from src/pwa.ts so the UI can show offline readiness
       manifest: {
         name: 'Online Omnichord',
